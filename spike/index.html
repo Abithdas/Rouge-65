@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Rogue 65 proof page</title>
+<style>body{font:16px system-ui;max-width:40rem;margin:2rem auto;padding:0 1rem}button{font:inherit;padding:.5rem 1rem;margin-right:.5rem}pre{white-space:pre-wrap}</style>
+<h1>Rogue 65 proof page</h1>
+<p>Close the official Lethal Black app. Use the USB cable.</p>
+<button id="connect">1. Connect</button>
+<button id="a" disabled>2. Make it red</button>
+<button id="b" disabled>3. Put it back</button>
+<pre id="log"></pre>
+<script type="module">
+const $ = id => document.getElementById(id);
+const log = t => $('log').textContent += t + '\n';
+const hex = b => [...b].slice(0, 16).map(x => x.toString(16).padStart(2, '0')).join(' ');
+let device, original, waiting;
+
+function send(bytes) {
+  const data = new Uint8Array(64);
+  data.set(bytes);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { waiting = null; reject(new Error('No reply from keyboard')); }, 1000);
+    waiting = { command: data[1], done: reply => { clearTimeout(timer); resolve(reply); } };
+    log('> ' + hex(data));
+    device.sendReport(0, data).catch(e => { clearTimeout(timer); reject(e); });
+  });
+}
+
+const write = cfg => send([6, 11, 11, 0, 0, ...cfg]);
+const run = fn => async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
+
+$('connect').onclick = run(async () => {
+  [device] = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x35ae, productId: 0x02a4, usagePage: 0xff00, usage: 2 }] });
+  if (!device) return log('No keyboard chosen');
+  if (!device.opened) await device.open();
+  device.oninputreport = e => {
+    const r = new Uint8Array(e.data.buffer);
+    log('< ' + hex(r));
+    if (r[0] === 0xaa && r[1] === waiting?.command) { const w = waiting; waiting = null; w.done(r); }
+  };
+  original = [...(await send([6, 10])).slice(5, 16)];
+  log('Saved your current lighting: ' + hex(original));
+  $('a').disabled = $('b').disabled = false;
+});
+// Static, brightness 4, speed 2, direction 1, single colour red.
+$('a').onclick = run(() => write([1, 0, 1, 4, 2, 1, 1, 0, 0, 255, 255]));
+$('b').onclick = run(() => write(original));
+</script>
