@@ -1,0 +1,117 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createController } from '../src/app.js';
+import { createHistory } from '../src/history.js';
+import { hexToHsv, hsvToHex } from '../src/color.js';
+
+const state = (brightness, red = 0) => ({
+  effect: { type: 1, reserved: 0, mode: 1, brightness, speed: 2, direction: 1, color: 1, colorIndex: 0, h: 0, s: 255, v: 255 },
+  keys: Array.from({ length: 75 }, () => [red, 0, 0]),
+});
+
+// Stand-in for the hardware edge: records report counts and can be told to fail.
+function fakeDevice() {
+  const device = {
+    sent: [],
+    fail: false,
+    answer: null,
+    async send(reports) {
+      await new Promise(r => setTimeout(r, 1));
+      if (device.fail) throw new Error('write failed');
+      device.sent.push(reports);
+      return device.answer ?? reports;
+    },
+  };
+  return device;
+}
+const setup = (initial = state(1)) => {
+  const device = fakeDevice();
+  const history = createHistory(initial);
+  return { device, history, c: createController({ device, history }) };
+};
+const brightnessSent = reports => reports.at(-1)[8];
+
+test('a failed write leaves history unchanged', async () => {
+  const { device, history, c } = setup();
+  await c.apply(state(2));
+  device.fail = true;
+  await assert.rejects(c.apply(state(3)), /write failed/);
+  await assert.rejects(c.undo(), /write failed/);
+  assert.equal(history.current.effect.brightness, 2);
+  assert.equal(history.canUndo, true);
+  assert.equal(history.canRedo, false);
+});
+
+test('writes run one at a time in the order asked', async () => {
+  const { device, history, c } = setup();
+  await Promise.all([c.apply(state(2)), c.undo()]);
+  assert.deepEqual(device.sent.map(brightnessSent), [2, 1]);
+  assert.equal(history.current.effect.brightness, 1);
+});
+
+test('a change function sees the state after earlier writes', async () => {
+  const { history, c } = setup();
+  const dimmer = s => { s.effect.speed = 4; return s; };
+  await Promise.all([c.apply(state(3)), c.apply(dimmer)]);
+  assert.equal(history.current.effect.brightness, 3);
+  assert.equal(history.current.effect.speed, 4);
+});
+
+test('a failed write does not block the next one', async () => {
+  const { device, history, c } = setup();
+  device.fail = true;
+  await assert.rejects(c.apply(state(2)));
+  device.fail = false;
+  await c.apply(state(3));
+  assert.equal(history.current.effect.brightness, 3);
+});
+
+test('after a failure every key colour is rewritten', async () => {
+  const { device, c } = setup();
+  device.fail = true;
+  await assert.rejects(c.apply(state(1, 9)));
+  device.fail = false;
+  await c.apply(state(2));
+  assert.equal(device.sent.at(-1).length, 6);
+});
+
+test('applying the current state adds no undo step', async () => {
+  const { device, history, c } = setup();
+  await c.apply(state(1));
+  assert.equal(history.canUndo, false);
+  assert.equal(device.sent.length, 0);
+});
+
+test('restore original is one undoable step', async () => {
+  const { history, c } = setup();
+  await c.apply(state(2));
+  await c.apply(state(3));
+  await c.restoreOriginal();
+  assert.equal(history.current.effect.brightness, 1);
+  await c.undo();
+  assert.equal(history.current.effect.brightness, 3);
+});
+
+test('restore original rejects without a snapshot', async () => {
+  const { c } = setup(null);
+  await assert.rejects(c.restoreOriginal(), /no original/i);
+});
+
+test('refresh records a change made on the keyboard', async () => {
+  const { device, history, c } = setup();
+  const light = new Uint8Array(64);
+  light.set([0xaa, 10, 11, 0, 0, 1, 0, 2, 4, 2, 1, 1, 0, 0, 255, 255]);
+  device.answer = [light, ...Array.from({ length: 5 }, () => new Uint8Array(64))];
+  await c.refresh();
+  assert.equal(history.current.effect.brightness, 4);
+  assert.equal(history.canUndo, true);
+});
+
+test('colour conversion matches the keyboard scale', () => {
+  assert.deepEqual(hexToHsv('#ff0000'), { h: 0, s: 255, v: 255 });
+  assert.deepEqual(hexToHsv('#00ff00'), { h: 85, s: 255, v: 255 });
+  assert.deepEqual(hexToHsv('#0000ff'), { h: 170, s: 255, v: 255 });
+  assert.deepEqual(hexToHsv('#ffffff'), { h: 0, s: 0, v: 255 });
+  assert.equal(hsvToHex({ h: 85, s: 255, v: 255 }), '#00ff00');
+  assert.equal(hsvToHex({ h: 0, s: 0, v: 0 }), '#000000');
+});

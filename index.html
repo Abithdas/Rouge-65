@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rogue 65 Lighting</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header>
+  <h1>Rogue 65 <span>lighting</span></h1>
+  <div class="actions">
+    <button id="undo" disabled title="Ctrl+Z">Undo</button>
+    <button id="redo" disabled title="Ctrl+Y">Redo</button>
+    <button id="restore" disabled>Restore original</button>
+    <button id="connect" class="primary">Connect keyboard</button>
+  </div>
+</header>
+
+<p id="banner" role="alert" hidden></p>
+<p id="status" role="status">Plug in the USB cable, close the official Lethal Black app, then connect.</p>
+
+<main id="panel" hidden>
+  <section class="board-wrap">
+    <div id="board" aria-label="Keyboard preview"></div>
+    <p id="preview-note" class="note"></p>
+  </section>
+
+  <section class="card">
+    <h2>Effect</h2>
+    <div id="effects"></div>
+  </section>
+
+  <section class="card">
+    <h2>Settings</h2>
+    <label class="row" id="brightness-row">Brightness <input id="brightness" type="range" min="0" max="4"><output></output></label>
+    <label class="row" id="speed-row">Speed <input id="speed" type="range" min="0" max="4"><output></output></label>
+    <div class="row" id="direction-row">Direction <span id="directions"></span></div>
+    <label class="row" id="rainbow-row">Rainbow colours <input id="rainbow" type="checkbox"></label>
+    <label class="row" id="color-row">Effect colour <input id="color" type="color"></label>
+  </section>
+
+  <section class="card">
+    <h2>Paint keys</h2>
+    <p class="note">Pick a colour, then click or drag over keys. Painting switches to the Custom effect.</p>
+    <label class="row">Paint colour <input id="paint" type="color" value="#00c2ff"></label>
+    <button id="paint-all">Paint every key</button>
+  </section>
+
+  <section class="card">
+    <h2>Profiles</h2>
+    <form id="save-form" class="row">
+      <input id="profile-name" placeholder="Profile name" maxlength="40" required>
+      <button>Save current</button>
+    </form>
+    <div id="profiles"></div>
+    <div class="row">
+      <button id="export">Export file</button>
+      <label class="file">Import file <input id="import" type="file" accept="application/json,.json"></label>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="src/ui.js"></script>
+</body>
+</html>
