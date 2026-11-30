@@ -1,0 +1,70 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHistory, saveProfile, loadProfiles, exportProfiles, importProfiles } from '../src/history.js';
+
+const memory = () => {
+  const m = new Map();
+  return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+};
+
+test('undo and redo walk full states', () => {
+  const h = createHistory({ b: 1 });
+  h.commit({ b: 2 });
+  assert.deepEqual(h.peekUndo(), { b: 1 });
+  assert.deepEqual(h.current, { b: 2 });
+  h.undo();
+  assert.deepEqual(h.current, { b: 1 });
+  assert.deepEqual(h.peekRedo(), { b: 2 });
+  h.redo();
+  assert.deepEqual(h.current, { b: 2 });
+});
+
+test('commit after undo drops redo', () => {
+  const h = createHistory({ b: 1 });
+  h.commit({ b: 2 });
+  h.undo();
+  h.commit({ b: 3 });
+  assert.equal(h.canRedo, false);
+  assert.deepEqual(h.original, { b: 1 });
+});
+
+test('without read-back the first commit is the baseline', () => {
+  const h = createHistory();
+  h.commit({ b: 2 });
+  assert.equal(h.canUndo, false);
+  assert.equal(h.original, null);
+});
+
+test('states are copied, not shared', () => {
+  const s = { keys: [1] };
+  const h = createHistory(s);
+  s.keys[0] = 9;
+  h.current.keys[0] = 8;
+  assert.deepEqual(h.current, { keys: [1] });
+});
+
+test('profiles round-trip through export and import', () => {
+  const a = memory();
+  saveProfile(a, 'night', { b: 1 });
+  const b = memory();
+  importProfiles(b, exportProfiles(a));
+  assert.deepEqual(loadProfiles(b), { night: { b: 1 } });
+});
+
+test('bad import throws and keeps profiles', () => {
+  const store = memory();
+  saveProfile(store, 'a', { b: 1 });
+  for (const bad of ['{', '[]', '{"x":5}', 'null']) assert.throws(() => importProfiles(store, bad));
+  assert.deepEqual(loadProfiles(store), { a: { b: 1 } });
+});
+
+test('import rejects a profile the validator refuses', () => {
+  const store = memory();
+  const validate = s => { if (s.b !== 1) throw new RangeError('bad b'); };
+  assert.throws(() => importProfiles(store, '{"ok":{"b":1},"no":{"b":2}}', validate), /bad b/);
+  assert.deepEqual(loadProfiles(store), {});
+});
+
+test('damaged storage loads as empty', () => {
+  assert.deepEqual(loadProfiles({ getItem: () => '{', setItem() {} }), {});
+});
