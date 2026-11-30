@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createController } from '../src/app.js';
+import { createController, readState } from '../src/app.js';
 import { createHistory } from '../src/history.js';
 import { hexToHsv, hsvToHex } from '../src/color.js';
 
@@ -114,4 +114,35 @@ test('colour conversion matches the keyboard scale', () => {
   assert.deepEqual(hexToHsv('#ffffff'), { h: 0, s: 0, v: 255 });
   assert.equal(hsvToHex({ h: 85, s: 255, v: 255 }), '#00ff00');
   assert.equal(hsvToHex({ h: 0, s: 0, v: 0 }), '#000000');
+});
+
+const lightReply = brightness => {
+  const r = new Uint8Array(64);
+  r.set([0xaa, 10, 11, 0, 0, 1, 0, 1, brightness, 2, 1, 1, 0, 0, 255, 255]);
+  return r;
+};
+const readReply = brightness => [lightReply(brightness), ...Array.from({ length: 5 }, () => new Uint8Array(64))];
+
+test('a profile without key colours keeps the current ones', async () => {
+  const { history, c } = setup(state(1, 9));
+  await c.apply({ effect: state(3).effect });
+  assert.deepEqual(history.current.keys, state(1, 9).keys);
+});
+
+test('field order and a missing reserved byte add no undo step or lose redo', async () => {
+  const { device, history, c } = setup(state(1));
+  const { reserved, ...effect } = state(4).effect;
+  await c.apply({ keys: state(1).keys, effect: Object.fromEntries(Object.entries(effect).reverse()) });
+  await c.apply(state(2));
+  await c.undo();
+  device.answer = readReply(4);
+  await c.refresh();
+  assert.equal(history.canRedo, true);
+});
+
+test('reads that disagree are rejected', async () => {
+  const device = fakeDevice();
+  let n = 0;
+  device.send = async () => readReply(n++ % 2);
+  await assert.rejects(readState(device), /Close the official Lethal Black app/);
 });

@@ -1,7 +1,7 @@
 import { connect } from './device.js';
-import { createController } from './app.js';
+import { createController, readState } from './app.js';
 import { createHistory, saveProfile, loadProfiles, exportProfiles, importProfiles } from './history.js';
-import { decode, readRequests, validateState } from './protocol.js';
+import { validateState } from './protocol.js';
 import { EFFECTS, KEYS, CUSTOM } from './keyboard.js';
 import { rgbToHex, hexToRgb, hexToHsv, hsvToHex } from './color.js';
 
@@ -165,7 +165,7 @@ $('connect').onclick = () => run(async () => {
       await resumed.refresh();
       controller = resumed;
     } else {
-      history = createHistory(decode(await next.send(readRequests())));
+      history = createHistory(await readState(next));
       controller = createController({ device: next, history });
     }
   } catch (error) {

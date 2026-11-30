@@ -31,6 +31,13 @@ export function validateState(state) {
   if (!valid) throw new RangeError(`Key colours must be ${KEY_SLOTS} red, green, blue triples`);
 }
 
+// Same field order as a state read from the keyboard, with anything missing filled from `base`.
+export function normalise(state, base = null) {
+  validateState(state);
+  const effect = Object.fromEntries(Object.keys(FIELDS).map(name => [name, state.effect[name] ?? 0]));
+  return { effect, keys: state.keys ?? base?.keys ?? null };
+}
+
 function keyReports(keys) {
   const flat = keys.flat();
   return OFFSETS.map(offset => {

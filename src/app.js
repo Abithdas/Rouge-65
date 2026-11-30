@@ -1,6 +1,14 @@
-import { encode, decode, readRequests } from './protocol.js';
+import { encode, decode, readRequests, normalise } from './protocol.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Another program using the keyboard can steal or inject replies, so two reads must agree.
+export async function readState(device) {
+  const first = decode(await device.send(readRequests()));
+  const second = decode(await device.send(readRequests()));
+  if (!same(first, second)) throw new Error('The keyboard gave two different answers. Close the official Lethal Black app, then reconnect');
+  return first;
+}
 
 // Runs every keyboard operation one at a time. History moves only after the keyboard accepts a write.
 export function createController({ device, history }) {
@@ -23,7 +31,8 @@ export function createController({ device, history }) {
     unsure = false;
   }
 
-  const change = async next => {
+  const change = async requested => {
+    const next = normalise(requested, history.current);
     if (!unsure && same(next, history.current)) return;
     await write(next);
     if (!same(next, history.current)) history.commit(next);
@@ -47,7 +56,7 @@ export function createController({ device, history }) {
     }),
     // Reads the keyboard and records anything that differs, e.g. an Fn shortcut.
     refresh: () => enqueue(async () => {
-      const state = decode(await device.send(readRequests()));
+      const state = await readState(device);
       unsure = false;
       if (!same(state, history.current)) history.commit(state);
     }),

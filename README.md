@@ -9,6 +9,7 @@ Browser app for the lighting on a Lethal Black Rogue 65, with undo, redo and sav
 
 ## Limits
 - Lighting only. USB cable only.
+- Close the official app first. This page cannot detect it reliably, and the two can mix up each other's replies.
 - "Original" is the lighting at the first connection since the page was opened. Reloading the page takes a new one, so save a profile for anything you want to keep.
 - Profiles live in this browser; use Export to back them up.
 

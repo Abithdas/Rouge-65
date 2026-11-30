@@ -60,5 +60,8 @@ Letters: B brightness, S speed, D direction, C colour.
 | 15 | Tide | B S C |
 | 16 | Custom (per-key) | B |
 
+## Open questions
+- Does the keyboard send `AA FA` after writes from this app? If it also reads back different bytes, redo would be lost.
+
 ## Never send
 `0x55` and `0x5A` (firmware update), `06 0F FF` (factory reset). Key map and macro commands are out of scope.

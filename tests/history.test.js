@@ -68,3 +68,26 @@ test('import rejects a profile the validator refuses', () => {
 test('damaged storage loads as empty', () => {
   assert.deepEqual(loadProfiles({ getItem: () => '{', setItem() {} }), {});
 });
+
+test('damaged storage is never overwritten', () => {
+  let raw = '{broken';
+  const store = { getItem: () => raw, setItem: (k, v) => { raw = v; } };
+  assert.throws(() => saveProfile(store, 'a', { b: 1 }), /damaged/);
+  assert.throws(() => importProfiles(store, '{"a":{"b":1}}'), /damaged/);
+  assert.equal(raw, '{broken');
+});
+
+test('import never replaces an existing profile', () => {
+  const store = memory();
+  saveProfile(store, 'a', { b: 1 });
+  importProfiles(store, '{"a":{"b":2}}');
+  importProfiles(store, '{"a":{"b":3}}');
+  assert.deepEqual(loadProfiles(store), { a: { b: 1 }, 'a (2)': { b: 2 }, 'a (3)': { b: 3 } });
+});
+
+test('re-importing an identical profile adds no copy', () => {
+  const store = memory();
+  saveProfile(store, 'a', { b: 1 });
+  importProfiles(store, exportProfiles(store));
+  assert.deepEqual(loadProfiles(store), { a: { b: 1 } });
+});

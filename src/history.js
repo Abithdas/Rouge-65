@@ -41,8 +41,24 @@ export function loadProfiles(store) {
   }
 }
 
+// Like loadProfiles, but refuses to continue where writing would destroy stored data.
+function profilesForWriting(store) {
+  if (store.getItem(KEY) !== null && !isStored(store)) {
+    throw new Error('Stored profiles are damaged, so nothing was saved over them');
+  }
+  return loadProfiles(store);
+}
+
+function isStored(store) {
+  try {
+    return isObject(JSON.parse(store.getItem(KEY)));
+  } catch {
+    return false;
+  }
+}
+
 export function saveProfile(store, name, state) {
-  store.setItem(KEY, JSON.stringify({ ...loadProfiles(store), [name]: state }));
+  store.setItem(KEY, JSON.stringify({ ...profilesForWriting(store), [name]: state }));
 }
 
 export function exportProfiles(store) {
@@ -54,5 +70,13 @@ export function importProfiles(store, json, validate = () => {}) {
   const data = JSON.parse(json);
   if (!isObject(data) || !Object.values(data).every(isObject)) throw new Error('Not a Rogue 65 profile file');
   Object.values(data).forEach(s => validate(s));
-  store.setItem(KEY, JSON.stringify({ ...loadProfiles(store), ...data }));
+  const profiles = profilesForWriting(store);
+  for (const [name, state] of Object.entries(data)) {
+    let free = name;
+    for (let n = 2; Object.hasOwn(profiles, free) && JSON.stringify(profiles[free]) !== JSON.stringify(state); n++) {
+      free = `${name} (${n})`;
+    }
+    profiles[free] = state;
+  }
+  store.setItem(KEY, JSON.stringify(profiles));
 }
