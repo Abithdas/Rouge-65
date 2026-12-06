@@ -118,6 +118,7 @@ function render() {
   $('undo').disabled = !connected || !history.canUndo;
   $('redo').disabled = !connected || !history.canRedo;
   $('restore').disabled = !connected || !history.original;
+  renderProfiles();
   if (!connected || !state) return;
 
   const { effect, keys } = state;
@@ -155,7 +156,6 @@ function render() {
   $('value').nextElementSibling.textContent = `${valueToPercent(effect.v)}%`;
   $('dark-warning').hidden = !chosenColour || effect.v >= 13;
   renderBoard(effect, keys, mode);
-  renderProfiles();
   keysTab.render();
   macrosTab.render();
   settingsTab.render();
@@ -177,8 +177,25 @@ function renderBoard(effect, keys, info) {
     : 'Colours only. The animation shows on the keyboard.';
 }
 
+function applyProfile(state) {
+  return run(async () => {
+    validateState(state);
+    await controller.apply(state);
+  });
+}
+
+function saveCurrentAs(name) {
+  if (name in loadProfiles(localStorage) && !confirm(`Replace the profile "${name}"?`)) return;
+  const { effect, keys } = history.current; // lighting only: loading a profile never remaps keys
+  saveProfile(localStorage, name, { effect, keys });
+}
+
 function renderProfiles() {
   const profiles = Object.entries(loadProfiles(localStorage));
+  const select = $('profile-select');
+  select.replaceChildren(new Option(profiles.length ? 'Load a profile…' : 'No profiles yet', ''), ...profiles.map(([name]) => new Option(name, name)));
+  select.disabled = !controller || !profiles.length;
+  $('profile-save').disabled = !controller;
   $('profiles').replaceChildren(...profiles.map(([name, state]) => button(name, () => run(async () => {
     validateState(state);
     await controller.apply(state);
@@ -353,11 +370,19 @@ $('save-form').onsubmit = event => {
   const name = $('profile-name').value.trim();
   if (!name) return;
   run(() => {
-    if (name in loadProfiles(localStorage) && !confirm(`Replace the profile "${name}"?`)) return;
-    const { effect, keys } = history.current; // lighting only: loading a profile never remaps keys
-    saveProfile(localStorage, name, { effect, keys });
+    saveCurrentAs(name);
     $('profile-name').value = '';
   });
+};
+$('profile-select').onchange = () => {
+  const name = $('profile-select').value;
+  $('profile-select').value = '';
+  const state = name && loadProfiles(localStorage)[name];
+  if (state) applyProfile(state);
+};
+$('profile-save').onclick = () => {
+  const name = prompt('Name for this lighting profile?')?.trim();
+  if (name) run(() => saveCurrentAs(name.slice(0, 40)));
 };
 $('export').onclick = () => {
   const link = document.createElement('a');
