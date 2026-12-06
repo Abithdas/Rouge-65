@@ -6,7 +6,7 @@ import { withEntry, withLayer } from './ui-remap.js';
 import { createKeysTab } from './ui-keys.js';
 import { createMacrosTab } from './ui-macros.js';
 import { createSettingsTab } from './ui-settings.js';
-import { createHistory, saveProfile, loadProfiles, exportProfiles, importProfiles } from './history.js';
+import { createHistory, lightingOnly, saveProfile, loadProfiles, exportProfiles, importProfiles } from './history.js';
 import { validateState } from './protocol.js';
 import { EFFECTS, KEYS, CUSTOM } from './keyboard.js';
 import { rgbToHex, hexToRgb, hexToHsv, hsvToHex, valueToPercent, percentToValue, keysPercent, scaleKeys } from './color.js';
@@ -23,6 +23,7 @@ let backup = null; // the stored backup, parsed
 const BACKUP_KEY = 'rogue65.backup';
 let tab = 'lighting';
 const KEYS_PER_LAYER = 75;
+const SHOWN = KEYS.map(k => k.index); // only these slots are drawn and paintable
 const keysTab = createKeysTab({
   $,
   host: {
@@ -72,8 +73,8 @@ function showError(error) {
   $('banner').hidden = false;
 }
 
-async function run(action) {
-  $('banner').hidden = true;
+async function run(action, { quiet = false } = {}) {
+  if (!quiet) $('banner').hidden = true;
   let ok = true;
   try {
     await action();
@@ -158,8 +159,8 @@ function render() {
   const custom = effect.mode === CUSTOM;
   $('keys-value-row').hidden = !custom;
   $('brightness-row').hidden = !mode.brightness || chosenColour || custom;
-  $('keys-value').value = keysPercent(keys);
-  $('keys-value').nextElementSibling.textContent = `${keysPercent(keys)}%`;
+  $('keys-value').value = keysPercent(keys, SHOWN);
+  $('keys-value').nextElementSibling.textContent = `${keysPercent(keys, SHOWN)}%`;
   $('value').value = valueToPercent(effect.v);
   $('value').nextElementSibling.textContent = `${valueToPercent(effect.v)}%`;
   $('dark-warning').hidden = !chosenColour || effect.v >= 13;
@@ -212,15 +213,16 @@ function drawBoard() {
     el.style.boxShadow = glow;
   }
   $('preview-note').textContent = tab === 'keys' ? 'Click a key to choose what it does.'
-    : tab === 'macros' ? 'Keys that run a macro are labelled M0-M7. Click one to open that macro.'
+    : tab === 'macros' ? 'Keys that run a macro are labelled M0, M1 and so on. Click one to open that macro.'
     : effect.mode === CUSTOM || effect.mode <= 1 ? 'Preview of your colours. Click or drag over keys to paint them.'
     : 'Colours only. The animation shows on the keyboard.';
 }
 
 function applyProfile(state) {
   return run(async () => {
-    validateState(state);
-    await controller.apply(state);
+    const light = lightingOnly(state); // profiles saved by older versions may carry more
+    validateState(light);
+    await controller.apply(light);
   });
 }
 
@@ -258,7 +260,9 @@ function buildBoard() {
       else if (tab === 'keys') keysTab.pick(key);
       else if (tab === 'macros') {
         const found = history.current.keymap?.flat().find((e, i) => e.type === 96 && i % KEYS_PER_LAYER === key.index);
-        if (found) macrosTab.select(found.value1);
+        if (!found || !history.current.macros || found.value1 >= history.current.macros.length) return;
+        if (macrosTab.dirty && !confirm('Discard the unsaved changes to this macro?')) return;
+        macrosTab.select(found.value1);
       }
     };
     return el;
@@ -342,7 +346,7 @@ async function openKeyboardNow(ask) {
   let pending;
   device.onExternalChange = () => {
     clearTimeout(pending);
-    pending = setTimeout(() => controller && run(() => controller.refresh()), 300);
+    pending = setTimeout(() => controller && run(() => controller.refresh(), { quiet: true }), 300);
   };
   $('status').textContent = 'Connected. Your lighting at first connection is saved as the original while this page stays open.';
 }
@@ -391,7 +395,7 @@ $('undo').onclick = () => run(() => controller.undo());
 $('redo').onclick = () => run(() => controller.redo());
 $('restore').onclick = () => run(() => controller.restoreOriginal());
 window.addEventListener('keydown', event => {
-  if (!controller || !(event.ctrlKey || event.metaKey) || event.target.matches?.('input:not([type]), textarea')) return;
+  if (!controller || !(event.ctrlKey || event.metaKey) || event.target.matches?.('input:not([type=range]):not([type=checkbox]):not([type=color]), textarea, select') || macrosTab.recording) return;
   const key = event.key.toLowerCase();
   const redo = key === 'y' || (key === 'z' && event.shiftKey);
   if (!redo && key !== 'z') return;
@@ -407,7 +411,7 @@ for (const name of ['brightness', 'speed']) {
 $('value').oninput = () => { $('value').nextElementSibling.textContent = `${$('value').value}%`; };
 $('value').onchange = () => { const v = percentToValue(Number($('value').value)); edit(s => { s.v = v; }); };
 $('keys-value').oninput = () => { $('keys-value').nextElementSibling.textContent = `${$('keys-value').value}%`; };
-$('keys-value').onchange = () => { const p = Number($('keys-value').value); edit((e, s) => { s.keys = scaleKeys(s.keys, p); }); };
+$('keys-value').onchange = () => { const p = Number($('keys-value').value); edit((e, s) => { s.keys = scaleKeys(s.keys, p, SHOWN); }); };
 $('rainbow').onchange = () => { const on = $('rainbow').checked; edit(s => { s.color = on ? 0 : 1; }); };
 $('color').onchange = () => { const hsv = hexToHsv($('color').value); edit(s => Object.assign(s, hsv, { color: 1 })); };
 $('paint-all').onclick = () => paint(KEYS.map(k => k.index));
@@ -449,7 +453,7 @@ buildBoard();
 if (navigator.hid) {
   // Connect on load and whenever the keyboard is plugged in, once it has been approved.
   run(() => openKeyboard(false));
-  navigator.hid.addEventListener('connect', () => { if (!controller) run(() => openKeyboard(false)); });
+  navigator.hid.addEventListener('connect', () => { if (!controller) run(() => openKeyboard(false), { quiet: true }); });
 }
 if (!navigator.hid) {
   $('connect').disabled = true;

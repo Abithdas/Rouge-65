@@ -29,15 +29,18 @@ export const valueToPercent = v => Math.max(1, Math.min(100, Math.round((v * 100
 export const percentToValue = p => Math.round((Math.max(1, Math.min(100, p)) * 255) / 100);
 
 // Custom mode has no brightness setting on the keyboard, so brightness is the brightest channel across all keys.
-export const keysPercent = keys => {
-  const max = Math.max(0, ...keys.flat());
+// `slots` limits it to keys that are on the board; slots that are not drawn cannot be seen or painted.
+const pick = (keys, slots) => (slots ? slots.map(i => keys[i]) : keys);
+export const keysPercent = (keys, slots) => {
+  const max = Math.max(0, ...pick(keys, slots).flat());
   return max ? valueToPercent(max) : 100;
 };
 
 // Scales every key so the brightest channel matches `percent`, keeping the colours in proportion.
-export function scaleKeys(keys, percent) {
-  const max = Math.max(0, ...keys.flat());
+export function scaleKeys(keys, percent, slots) {
+  const max = Math.max(0, ...pick(keys, slots).flat());
   if (!max) return keys.map(k => [...k]);
   const factor = percentToValue(percent) / max;
-  return keys.map(k => k.map(c => Math.min(255, Math.round(c * factor))));
+  const shown = slots ? new Set(slots) : null;
+  return keys.map((k, i) => (shown && !shown.has(i) ? [...k] : k.map(c => Math.min(255, Math.round(c * factor)))));
 }

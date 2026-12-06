@@ -306,3 +306,11 @@ test('custom key brightness scales every key and keeps the colours in proportion
   assert.deepEqual(scaleKeys([[0, 0, 0]], 50), [[0, 0, 0]]); // nothing to scale
   assert.equal(keysPercent([[0, 0, 0]]), 100);
 });
+
+test('key brightness ignores slots that are not drawn on the board', () => {
+  const keys = [[100, 0, 0], [0, 50, 0], [255, 255, 255]]; // slot 2 is not drawn
+  assert.equal(keysPercent(keys, [0, 1]), valueToPercent(100));
+  const scaled = scaleKeys(keys, 100, [0, 1]);
+  assert.deepEqual(scaled[2], [255, 255, 255]);
+  assert.equal(scaled[0][0], 255);
+});

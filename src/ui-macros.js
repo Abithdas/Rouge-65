@@ -117,6 +117,8 @@ export function createMacrosTab({ $, host }) {
 
   return {
     select,
+    get dirty() { return dirty; },
+    get recording() { return Boolean(log); },
     get slot() { return slot; },
     render() {
       const state = host.state();

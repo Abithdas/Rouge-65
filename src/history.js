@@ -65,13 +65,17 @@ export function exportProfiles(store) {
   return JSON.stringify(loadProfiles(store), null, 1);
 }
 
+// Profiles hold lighting only.
+export const lightingOnly = ({ keymap, macros, sleep, ...light }) => light;
+
 // All or nothing: one bad profile rejects the whole file.
 export function importProfiles(store, json, validate = () => {}) {
   const data = JSON.parse(json);
   if (!isObject(data) || !Object.values(data).every(isObject)) throw new Error('Not a Rogue 65 profile file');
   Object.values(data).forEach(s => validate(s));
   const profiles = profilesForWriting(store);
-  for (const [name, state] of Object.entries(data)) {
+  for (const [name, full] of Object.entries(data)) {
+    const state = lightingOnly(full); // a shared file must never carry key maps, macros or sleep time
     let free = name;
     for (let n = 2; Object.hasOwn(profiles, free) && JSON.stringify(profiles[free]) !== JSON.stringify(state); n++) {
       free = `${name} (${n})`;

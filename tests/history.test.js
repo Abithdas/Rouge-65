@@ -91,3 +91,10 @@ test('re-importing an identical profile adds no copy', () => {
   importProfiles(store, exportProfiles(store));
   assert.deepEqual(loadProfiles(store), { a: { b: 1 } });
 });
+
+test('imported profiles keep only lighting, never key maps, macros or sleep', () => {
+  const store = memory();
+  const light = { effect: { mode: 1 }, keys: [[1, 2, 3]] };
+  importProfiles(store, JSON.stringify({ shared: { ...light, keymap: [[], []], macros: [], sleep: 5 } }));
+  assert.deepEqual(loadProfiles(store).shared, light);
+});
