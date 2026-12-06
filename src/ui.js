@@ -1,5 +1,9 @@
 import { connect } from './device.js';
-import { createController, readState } from './app.js';
+import { createController } from './app.js';
+import { createBackup, parseBackup, readFullState } from './backup.js';
+import { readInfo } from './settings.js';
+import { withEntry } from './ui-remap.js';
+import { createKeysTab } from './ui-keys.js';
 import { createHistory, saveProfile, loadProfiles, exportProfiles, importProfiles } from './history.js';
 import { validateState } from './protocol.js';
 import { EFFECTS, KEYS, CUSTOM } from './keyboard.js';
@@ -12,6 +16,18 @@ let device = null;
 let controller = null;
 let history = null; // kept across reconnects so undo and the original survive a replug
 let painting = null; // slot indexes under the current drag
+let info = null;
+let backup = null; // the stored backup, parsed
+const BACKUP_KEY = 'rogue65.backup';
+let tab = 'lighting';
+const keysTab = createKeysTab({
+  $,
+  host: {
+    state: () => history?.current,
+    backupState: () => backup?.state,
+    change: (layer, slot, entry) => run(() => controller.apply(s => withEntry(s, layer, slot, entry))),
+  },
+});
 
 function showError(error) {
   const text = error.message.includes('Lethal Black') || error instanceof RangeError || error instanceof SyntaxError
@@ -52,7 +68,15 @@ function button(label, onClick, pressed) {
 function render() {
   const connected = Boolean(controller);
   const state = history?.current;
-  $('panel').hidden = !connected;
+  $('panel').hidden = !connected || tab !== 'lighting';
+  $('keys-panel').hidden = !connected || tab !== 'keys';
+  $('tabs').hidden = !connected;
+  $('backup-bar').hidden = !connected;
+  for (const el of $('tabs').children) el.setAttribute('aria-selected', el.dataset.tab === tab);
+  $('backup-note').textContent = backup
+    ? `Backup taken ${new Date(backup.createdAt).toLocaleString()} (firmware ${backup.firmware}).`
+    : 'No backup yet.';
+  $('backup-restore').disabled = !backup;
   $('connect').textContent = connected ? 'Reconnect' : 'Connect keyboard';
   $('undo').disabled = !connected || !history.canUndo;
   $('redo').disabled = !connected || !history.canRedo;
@@ -60,7 +84,7 @@ function render() {
   if (!connected || !state) return;
 
   const { effect, keys } = state;
-  const info = EFFECTS.find(e => e.mode === effect.mode) ?? EFFECTS[0];
+  const mode = EFFECTS.find(e => e.mode === effect.mode) ?? EFFECTS[0];
 
   $('effects').replaceChildren(...EFFECTS.map(e => button(e.name, () => edit(s => {
     // Coming from Off, the colour flag is 0; start with the saved colour instead of rainbow.
@@ -69,20 +93,22 @@ function render() {
   }), e.mode === effect.mode)));
 
   for (const name of ['brightness', 'speed']) {
-    $(`${name}-row`).hidden = !info[name];
+    $(`${name}-row`).hidden = !mode[name];
     $(name).value = effect[name];
     $(name).nextElementSibling.textContent = effect[name];
   }
-  $('direction-row').hidden = !info.direction;
-  $('directions').replaceChildren(...(info.direction ?? []).map((label, value) =>
+  $('direction-row').hidden = !mode.direction;
+  $('directions').replaceChildren(...(mode.direction ?? []).map((label, value) =>
     button(label, () => edit(s => { s.direction = value; }), effect.direction === value)));
-  $('rainbow-row').hidden = !info.color;
+  $('rainbow-row').hidden = !mode.color;
   $('rainbow').checked = effect.color === 0;
-  $('color-row').hidden = !info.color || effect.color === 0;
+  $('color-row').hidden = !mode.color || effect.color === 0;
   $('color').value = hsvToHex(effect);
 
-  renderBoard(effect, keys, info);
+  $('dark-warning').hidden = effect.mode === 0 || effect.brightness > 0;
+  renderBoard(effect, keys, mode);
   renderProfiles();
+  keysTab.render();
 }
 
 function renderBoard(effect, keys, info) {
@@ -160,14 +186,18 @@ $('connect').onclick = () => run(async () => {
   device = controller = null;
   const next = await connect();
   try {
+    info = await readInfo(next);
+    const options = { backupRequired: true, firmware: info.firmware };
     if (history) {
-      const resumed = createController({ device: next, history });
+      const resumed = createController({ device: next, history, ...options });
       await resumed.refresh();
       controller = resumed;
     } else {
-      history = createHistory(await readState(next));
-      controller = createController({ device: next, history });
+      history = createHistory(await readFullState(next));
+      controller = createController({ device: next, history, ...options });
+      saveBackup(history.current); // the first change of a session is always preceded by a backup
     }
+    if (backup) controller.markBackedUp();
   } catch (error) {
     await next.close().catch(() => {});
     throw error;
@@ -186,6 +216,44 @@ $('connect').onclick = () => run(async () => {
   };
   $('status').textContent = 'Connected. Your lighting at first connection is saved as the original while this page stays open.';
 });
+
+function saveBackup(state) {
+  const made = createBackup(state, info);
+  // Keep the one before, so a bad backup never replaces the only good original.
+  const old = localStorage.getItem(BACKUP_KEY);
+  if (old) localStorage.setItem(`${BACKUP_KEY}.previous`, old);
+  localStorage.setItem(BACKUP_KEY, JSON.stringify(made));
+  backup = parseBackup(JSON.stringify(made));
+  controller?.markBackedUp();
+  return made;
+}
+
+// A fresh read from the keyboard, so the backup is what it really holds.
+$('backup-take').onclick = () => run(async () => {
+  saveBackup(await readFullState(device));
+  $('status').textContent = 'Backup saved in this browser.';
+});
+$('backup-export').onclick = () => {
+  if (!backup) return;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([localStorage.getItem(BACKUP_KEY)], { type: 'application/json' }));
+  link.download = 'rogue65-backup.json';
+  link.click();
+  URL.revokeObjectURL(link.href);
+};
+async function restore(parsed) {
+  if (!confirm('Restore this backup? The keyboard is changed to match it. You can undo this.')) return;
+  const { warning } = await controller.restoreBackup(parsed);
+  if (warning) $('status').textContent = warning;
+}
+$('backup-restore').onclick = () => run(() => restore(backup));
+$('backup-import').onchange = () => run(async () => {
+  const [file] = $('backup-import').files;
+  $('backup-import').value = '';
+  if (file) await restore(parseBackup(await file.text()));
+});
+
+for (const el of $('tabs').children) el.onclick = () => { tab = el.dataset.tab; render(); };
 
 $('undo').onclick = () => run(() => controller.undo());
 $('redo').onclick = () => run(() => controller.redo());
@@ -214,7 +282,8 @@ $('save-form').onsubmit = event => {
   if (!name) return;
   run(() => {
     if (name in loadProfiles(localStorage) && !confirm(`Replace the profile "${name}"?`)) return;
-    saveProfile(localStorage, name, history.current);
+    const { effect, keys } = history.current; // lighting only: loading a profile never remaps keys
+    saveProfile(localStorage, name, { effect, keys });
     $('profile-name').value = '';
   });
 };
@@ -231,6 +300,7 @@ $('import').onchange = () => run(async () => {
   if (file) importProfiles(localStorage, await file.text(), validateState);
 });
 
+try { backup = parseBackup(localStorage.getItem(BACKUP_KEY) ?? ''); } catch { backup = null; }
 buildBoard();
 if (!navigator.hid) {
   $('connect').disabled = true;

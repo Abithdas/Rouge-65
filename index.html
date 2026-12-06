@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rogue 65 Lighting</title>
+<title>Rogue 65</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
 <header>
-  <h1>Rogue 65 <span>lighting</span></h1>
+  <h1>Rogue 65 <span>control</span></h1>
   <div class="actions">
     <button id="undo" disabled title="Ctrl+Z">Undo</button>
     <button id="redo" disabled title="Ctrl+Y">Redo</button>
@@ -21,9 +21,42 @@
 <p id="banner" role="alert" hidden></p>
 <p id="status" role="status">Plug in the USB cable, close the official Lethal Black app, then connect.</p>
 
-<main id="panel" hidden>
+<section id="backup-bar" class="bar" hidden>
+  <span id="backup-note">No backup yet.</span>
+  <button id="backup-take">Take backup</button>
+  <button id="backup-export">Export backup</button>
+  <label class="file">Import backup <input id="backup-import" type="file" accept="application/json,.json"></label>
+  <button id="backup-restore">Restore backup</button>
+</section>
+
+<nav id="tabs" role="tablist" hidden>
+  <button role="tab" id="tab-lighting" aria-controls="panel" aria-selected="true" data-tab="lighting">Lighting</button>
+  <button role="tab" id="tab-keys" aria-controls="keys-panel" aria-selected="false" data-tab="keys">Keys</button>
+</nav>
+
+<main id="keys-panel" role="tabpanel" hidden>
+  <section class="card keys-head">
+    <div id="layers" class="row"></div>
+    <p class="note">Click a key to choose what it does. Every change can be undone, and keys that differ from your backup have a dot.</p>
+  </section>
+  <section class="board-wrap"><div id="keymap-board" class="board" aria-label="Key assignments"></div></section>
+</main>
+
+<dialog id="picker">
+  <form method="dialog" id="picker-form">
+    <h2 id="picker-title">Choose a key</h2>
+    <input id="picker-search" type="search" placeholder="Search keys, e.g. play, F5, mouse" autocomplete="off">
+    <div id="picker-list"></div>
+    <div class="row">
+      <button type="button" id="picker-reset">Reset to backup</button>
+      <button value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<main id="panel" role="tabpanel" hidden>
   <section class="board-wrap">
-    <div id="board" aria-label="Keyboard preview"></div>
+    <div id="board" class="board" aria-label="Keyboard preview"></div>
     <p id="preview-note" class="note"></p>
   </section>
 
@@ -33,7 +66,8 @@
   </section>
 
   <section class="card">
-    <h2>Settings</h2>
+    <h2>Effect settings</h2>
+    <p id="dark-warning" class="warn" hidden>Brightness is 0, so the keys are dark. Raise it to see this effect.</p>
     <label class="row" id="brightness-row">Brightness <input id="brightness" type="range" min="0" max="4"><output></output></label>
     <label class="row" id="speed-row">Speed <input id="speed" type="range" min="0" max="4"><output></output></label>
     <div class="row" id="direction-row">Direction <span id="directions"></span></div>

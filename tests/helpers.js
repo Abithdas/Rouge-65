@@ -20,6 +20,7 @@ export function fakeKeyboard({ corruptKeys = false } = {}) {
   function handle(req) {
     kb.sent.push([...req]);
     switch (req[1]) {
+      case 5: return reply(5, [0, 0, 0, 1, 0, 0xa4, 0x02, 115, 0], 2);
       case 10: return reply(10, [11, 0, 0, ...kb.light], 2);
       case 0x0b: kb.light = [...req.slice(5, 16)]; return reply(0x0b);
       case 0x13: return reply(0x13, [0x3a, req[3], req[4], 0, 0, 0, ...kb.colours.slice(offset(req), offset(req) + 56)], 2);
@@ -42,6 +43,7 @@ export function fakeKeyboard({ corruptKeys = false } = {}) {
     }
   }
 
+  kb.handle = handle;
   kb.device = {
     async send(reports) {
       await new Promise(r => setTimeout(r, 0));

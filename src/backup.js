@@ -11,12 +11,12 @@ export function createBackup(state, { firmware, pid }, now = new Date()) {
 // Strict: a file that is not exactly a Rogue 65 backup throws and nothing is returned.
 export function parseBackup(json) {
   let data;
-  try { data = JSON.parse(json); } catch { throw new Error('That file is not a backup'); }
-  if (data?.app !== APP) throw new Error('That file is not a Rogue 65 backup');
-  if (data.pid !== PID) throw new Error('That backup is for a different keyboard');
+  try { data = JSON.parse(json); } catch { throw new RangeError('That file is not a backup'); }
+  if (data?.app !== APP) throw new RangeError('That file is not a Rogue 65 backup');
+  if (data.pid !== PID) throw new RangeError('That backup is for a different keyboard');
   const { state } = data;
-  if (!state?.keys || !state.keymap) throw new Error('That backup is incomplete');
-  try { validateState(state); } catch (e) { throw new Error(`That backup is damaged: ${e.message}`); }
+  if (!state?.keys || !state.keymap) throw new RangeError('That backup is incomplete');
+  try { validateState(state); } catch (e) { throw new RangeError(`That backup is damaged: ${e.message}`); }
   return { state, firmware: data.firmware, pid: data.pid, createdAt: data.createdAt };
 }
 
