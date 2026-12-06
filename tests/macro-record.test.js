@@ -45,6 +45,7 @@ import { describeEvent } from '../src/macro-record.js';
 
 test('events have readable names', () => {
   assert.equal(describeEvent({ type: 2, code: 4 }), 'A');
+  assert.equal(describeEvent({ type: 2, code: 227 }), 'Left Win');
   assert.equal(describeEvent({ type: 1, code: 2 }), 'Right click');
   assert.equal(describeEvent({ type: 3, code: 255 }), 'Scroll down');
   assert.match(describeEvent({ type: 2, code: 250 }), /Key 250/);

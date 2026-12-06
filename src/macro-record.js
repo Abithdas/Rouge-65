@@ -156,10 +156,13 @@ export function eventsFromInput(log) {
 const MOUSE_NAMES = { 1: 'Left click', 2: 'Right click', 4: 'Middle click', 8: 'Mouse forward', 16: 'Mouse back' };
 const WHEEL_NAMES = { 3: { 1: 'Scroll up', 255: 'Scroll down' }, 4: { 1: 'Scroll right', 255: 'Scroll left' } };
 
+const MODIFIERS = { 224: 'Left Ctrl', 225: 'Left Shift', 226: 'Left Alt', 227: 'Left Win', 228: 'Right Ctrl', 229: 'Right Shift', 230: 'Right Alt', 231: 'Right Win' };
+
 // Short text for one macro event, e.g. "A" or "Left click".
 export function describeEvent(e) {
   if (e.type === 1) return MOUSE_NAMES[e.code] ?? `Mouse ${e.code}`;
   if (e.type === 3 || e.type === 4) return WHEEL_NAMES[e.type][e.code] ?? `Scroll ${e.code}`;
+  if (e.type === 2 && MODIFIERS[e.code]) return MODIFIERS[e.code];
   const hit = CATALOG.flatMap(g => g.keycodes).find(k => k.type === 32 && k.value1 === 0 && k.value2 === e.code);
   return hit?.name ?? `Key ${e.code}`;
 }
