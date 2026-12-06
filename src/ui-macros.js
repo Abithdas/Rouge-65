@@ -1,5 +1,6 @@
 import { describeEvent, inputFromEvent, eventsFromInput, MAX_DELAY } from './macro-record.js';
 import { MACRO_BYTES, macroUsedBytes } from './macros.js';
+import { PRESETS } from './macro-presets.js';
 
 // The Macros tab. Edits stay in a draft until "Save to keyboard", so each save is one write and one undo step.
 export function createMacrosTab({ $, host }) {
@@ -87,6 +88,20 @@ export function createMacrosTab({ $, host }) {
       dirty = true;
     }
   }
+
+  $('macro-preset').append(...PRESETS.map((p, i) => Object.assign(document.createElement('option'), { value: i, textContent: p.name })));
+  $('macro-preset').onchange = () => {
+    const preset = PRESETS[$('macro-preset').value];
+    $('macro-preset').value = '';
+    if (!preset) return;
+    if (draft.length && !confirm(`Replace the events in macro ${slot} with "${preset.name}"?`)) return;
+    stopRecording();
+    draft = structuredClone(preset.events);
+    dirty = true;
+    $('macro-preset-note').textContent = `${preset.name}: ${preset.note} Press Save to keyboard to store it.`;
+    $('macro-preset-note').hidden = false;
+    render();
+  };
 
   $('macro-record').onclick = () => {
     if (log) stopRecording(); else log = [];

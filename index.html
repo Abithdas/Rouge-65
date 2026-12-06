@@ -56,8 +56,10 @@
       <div class="row">
         <button id="macro-record">Record</button>
         <button id="macro-clear">Clear</button>
+        <select id="macro-preset" aria-label="Add a ready-made macro"><option value="">Ready-made macro...</option></select>
         <span id="macro-hint" class="note"></span>
       </div>
+      <p id="macro-preset-note" class="note" hidden></p>
       <table id="macro-events"><thead><tr><th>#</th><th>Input</th><th>Action</th><th>Wait after (ms)</th><th></th></tr></thead><tbody></tbody></table>
       <p id="macro-empty" class="note">No events. Press Record, then type or click anywhere on this page. Press Stop when done.</p>
       <div class="row">

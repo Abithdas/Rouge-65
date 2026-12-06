@@ -9,7 +9,7 @@ header { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-betwe
 h1 { margin: 0; font-size: 1.4rem; }
 h1 span { color: var(--muted); font-weight: 400; }
 h2 { margin: 0 0 .75rem; font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-button, input:not([type]), input[type="search"], .file { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .8rem; }
+button, select, input:not([type]), input[type="search"], .file { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .8rem; }
 button, .file { cursor: pointer; }
 button:hover:not(:disabled), .file:hover { border-color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; }
