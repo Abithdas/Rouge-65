@@ -143,6 +143,8 @@ function render() {
 
   const chosenColour = mode.color && effect.color === 1;
   $('value-row').hidden = !chosenColour;
+  // The 0-4 level did nothing on the real keyboard when a colour is chosen; the percentage is the real brightness.
+  $('brightness-row').hidden = !mode.brightness || chosenColour;
   $('value').value = valueToPercent(effect.v);
   $('value').nextElementSibling.textContent = `${valueToPercent(effect.v)}%`;
   $('dark-warning').hidden = !chosenColour || effect.v >= 13;
