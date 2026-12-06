@@ -5,6 +5,7 @@ import { readInfo } from './settings.js';
 import { withEntry } from './ui-remap.js';
 import { createKeysTab } from './ui-keys.js';
 import { createMacrosTab } from './ui-macros.js';
+import { createSettingsTab } from './ui-settings.js';
 import { createHistory, saveProfile, loadProfiles, exportProfiles, importProfiles } from './history.js';
 import { validateState } from './protocol.js';
 import { EFFECTS, KEYS, CUSTOM } from './keyboard.js';
@@ -27,6 +28,24 @@ const keysTab = createKeysTab({
     state: () => history?.current,
     backupState: () => backup?.state,
     change: (layer, slot, entry) => run(() => controller.apply(s => withEntry(s, layer, slot, entry))),
+  },
+});
+const settingsTab = createSettingsTab({
+  $,
+  host: {
+    state: () => history?.current,
+    info: () => info,
+    fail: error => { showError(error); },
+    refreshInfo: () => run(async () => { info = await readInfo(device); }),
+    setSleep: seconds => run(() => controller.apply(s => ({ ...s, sleep: seconds }))),
+    clearMacros: () => run(() => controller.apply(s => ({ ...s, macros: s.macros.map(() => ({ events: [] })) }))),
+    factoryReset: async text => {
+      const ok = await run(() => controller.factoryReset(text));
+      if (ok) {
+        $('status').textContent = 'Reset sent. If the keyboard restarts, plug it in and connect again; your settings before the reset can be restored with Undo.';
+        await run(() => controller.refresh());
+      }
+    },
   },
 });
 const macrosTab = createMacrosTab({
@@ -86,6 +105,7 @@ function render() {
   $('panel').hidden = !connected || tab !== 'lighting';
   $('keys-panel').hidden = !connected || tab !== 'keys';
   $('macros-panel').hidden = !connected || tab !== 'macros';
+  $('settings-panel').hidden = !connected || tab !== 'settings';
   $('tabs').hidden = !connected;
   $('backup-bar').hidden = !connected;
   for (const el of $('tabs').children) el.setAttribute('aria-selected', el.dataset.tab === tab);
@@ -126,6 +146,7 @@ function render() {
   renderProfiles();
   keysTab.render();
   macrosTab.render();
+  settingsTab.render();
 }
 
 function renderBoard(effect, keys, info) {

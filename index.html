@@ -33,6 +33,7 @@
   <button role="tab" id="tab-lighting" aria-controls="panel" aria-selected="true" data-tab="lighting">Lighting</button>
   <button role="tab" id="tab-keys" aria-controls="keys-panel" aria-selected="false" data-tab="keys">Keys</button>
   <button role="tab" id="tab-macros" aria-controls="macros-panel" aria-selected="false" data-tab="macros">Macros</button>
+  <button role="tab" id="tab-settings" aria-controls="settings-panel" aria-selected="false" data-tab="settings">Settings</button>
 </nav>
 
 <main id="keys-panel" role="tabpanel" hidden>
@@ -68,6 +69,37 @@
       </div>
     </section>
   </div>
+</main>
+
+<main id="settings-panel" role="tabpanel" hidden>
+  <section class="card">
+    <h2>Keyboard</h2>
+    <dl id="info-list"></dl>
+    <button id="info-refresh">Refresh</button>
+  </section>
+  <section class="card">
+    <h2>Sleep timer</h2>
+    <p id="sleep-current" class="note"></p>
+    <div class="row">
+      <select id="sleep-choice" aria-label="Sleep time"></select>
+      <label id="sleep-custom-row" class="row" hidden>Seconds <input id="sleep-custom" type="number" min="60" max="65534" value="300"></label>
+      <button id="sleep-apply">Apply</button>
+    </div>
+    <p class="note">The official app stores this in seconds. Changes can be undone with Undo.</p>
+  </section>
+  <section class="card">
+    <h2>Macros</h2>
+    <p class="note">Removes every macro stored on the keyboard. Keys bound to a macro will do nothing. You can undo this.</p>
+    <button id="macros-clear-all">Clear all macros</button>
+  </section>
+  <section class="card danger">
+    <h2>Factory reset</h2>
+    <p class="note">Resets the whole keyboard to how it left the factory: key map, macros, lighting and settings. A backup is taken first and Undo can put your settings back. The manual also says holding Fn+I resets the keyboard, so avoid holding it.</p>
+    <div class="row">
+      <input id="reset-text" placeholder='Type RESET' autocomplete="off" spellcheck="false">
+      <button id="reset-go" disabled>Reset keyboard</button>
+    </div>
+  </section>
 </main>
 
 <dialog id="picker">

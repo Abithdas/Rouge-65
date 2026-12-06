@@ -94,3 +94,6 @@ Read `06 0C <len> <offLo> <offHi>`: reply is `AA 0C ...` with data at offset 8 (
 - flags: bit 7 = last event of this macro; bit 6 = key/button down (clear = up); low 6 bits = kind: 2 keyboard (code = HID usage), 3 mouse button (code 1 left, 2 right, 4 middle, 8 forward, 16 back), 4 wheel up/down (code 1 up, 255 down), 5 wheel left/right.
 - Macro `n` is run by a key map entry of type 96, value1 = n, value2 = 1.
 - An erased area (`FF` everywhere) decodes as 16 empty macros. Writing macros puts zeros after the table, as the official app does.
+
+## Settings (from the official app's code)
+Sleep time: `06 FC 02 00 00 <lo> <hi>`, in seconds. The official app offers 120, 300, 600, 1800, 65535 (never) or custom 60 to 65534. This keyboard reports 45 (below that range), so the app reads, restores and undoes any 16-bit value but only offers the official choices. Info reply (`06 05`) also has the length byte at offset 2 (16 on this keyboard); an extra serial number string appears at offsets 21 to 42 only when it is 40 or more. Factory reset `06 0F FF` is only sent after typing `RESET`, with a backup taken. Write replies for `FC` and `0F` are assumed to echo the command byte (unverified).
