@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Rogue 65 key write proof</title>
+<style>body{font:16px system-ui;max-width:44rem;margin:2rem auto;padding:0 1rem}button{font:inherit;padding:.5rem 1rem;margin:.25rem .5rem .25rem 0}pre{white-space:pre-wrap}</style>
+<h1>Key write proof</h1>
+<p>Close the official Lethal Black app. Use the USB cable. Each test changes one key and a Restore button puts it back. Press <b>Save backup</b> first.</p>
+<button id="connect">1. Connect</button>
+<button id="backup" disabled>2. Save backup</button><br>
+<button id="kw" disabled>Write test key (layer 1, slot 14 becomes Play/Pause)</button>
+<button id="kr" disabled>Restore key</button><br>
+<button id="cw" disabled>Colour test (slot 0 becomes red)</button>
+<button id="cr" disabled>Colour restore</button>
+<pre id="log"></pre>
+<script type="module">
+import { connect } from '../src/device.js';
+import { encode, replyCommand } from '../src/protocol.js';
+import { keymapReadRequests, decodeKeymap, encodeKeyWrite, describeEntry } from '../src/keymap.js';
+import { readFullState, createBackup } from '../src/backup.js';
+import { readState } from '../src/app.js';
+
+const $ = id => document.getElementById(id);
+const log = t => { $('log').textContent += t + '\n'; };
+const hex = b => [...b].slice(0, 16).map(x => x.toString(16).padStart(2, '0')).join(' ');
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const run = fn => async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
+const LAYER = 1, SLOT = 14, TEST = { type: 48, value1: 205, value2: 0, value3: 0 };
+let device, originalKey, originalColour, full;
+
+const readKey = async () => decodeKeymap(await device.send(keymapReadRequests(LAYER), { replyFor: replyCommand }))[SLOT];
+
+async function writeKey(entry) {
+  const replies = await device.send([encodeKeyWrite(LAYER, SLOT, entry)], { replyFor: replyCommand });
+  log('write reply: ' + hex(replies[0]));
+  const now = await readKey();
+  log(`read back: ${describeEntry(now)} (${JSON.stringify(now)}) -> ${same(now, entry) ? 'MATCHES' : 'DIFFERENT, expected ' + JSON.stringify(entry)}`);
+}
+
+async function writeColour(rgb) {
+  const prev = await readState(device);
+  const next = structuredClone(prev);
+  next.keys[0] = rgb;
+  const reports = encode(next, prev);
+  log(`sending ${reports.length} reports`);
+  const replies = await device.send(reports, { replyFor: replyCommand });
+  log('last reply: ' + hex(replies.at(-1)));
+  const now = (await readState(device)).keys[0];
+  log(`read back colour: ${JSON.stringify(now)} -> ${same(now, rgb) ? 'MATCHES' : 'DIFFERENT, expected ' + JSON.stringify(rgb)}`);
+}
+
+$('connect').onclick = run(async () => {
+  device = await connect();
+  full = await readFullState(device);
+  originalKey = await readKey();
+  originalColour = full.keys[0];
+  log(`connected. layer ${LAYER} slot ${SLOT}: ${describeEntry(originalKey)} ${JSON.stringify(originalKey)}; slot 0 colour ${JSON.stringify(originalColour)}`);
+  for (const id of ['backup', 'kw', 'kr', 'cw', 'cr']) $(id).disabled = false;
+});
+$('backup').onclick = run(async () => {
+  const b = createBackup(full, { firmware: 0, pid: 0x02a4 });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(b)])), download: 'rogue65-backup.json' });
+  a.click();
+  log('backup downloaded');
+});
+$('kw').onclick = run(() => writeKey(TEST));
+$('kr').onclick = run(() => writeKey(originalKey));
+$('cw').onclick = run(() => writeColour([255, 0, 0]));
+$('cr').onclick = run(() => writeColour(originalColour));
+</script>
