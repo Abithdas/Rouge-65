@@ -65,3 +65,21 @@ Letters: B brightness, S speed, D direction, C colour.
 
 ## Never send
 `0x55` and `0x5A` (firmware update), `06 0F FF` (factory reset). Key map and macro commands are out of scope.
+
+## Key map, macros and settings (added from the official app's code and real reads)
+Verified on this keyboard: read info `06 05`, read lighting `06 0A`, read key colours `06 13 3A <offLo> <offHi>`, read key map `06 08 3A <offLo> <offHi> 00 <layer>` (**the reply's command byte is `07`**). Write lighting `06 0B` also verified.
+
+Not yet verified on this keyboard (each is proven on one item before use):
+| Purpose | Bytes after the leading `06` |
+|---|---|
+| Write one key | `10 07 <idx*4 lo> <hi> 00 <layer> 00 <type> <v1> <v2> <v3>` |
+| Write key colours | `12 <len> <offLo> <offHi> 00 00 00 <data>` (see above) |
+| Read macro area | `0C <len> <offLo> <offHi>`, data at reply offset 8, 56 bytes a chunk |
+| Write macro area | `0D <len> <offLo> <offHi> <data>`, up to 59 bytes a chunk |
+| Reset macro area | `0F 04` |
+| Sleep timer | `FC 02 00 00 <lo> <hi>` |
+| Factory reset | `0F FF` |
+
+Key map: 75 slots per layer, 2 layers, 4 bytes per slot `[type, value1, value2, value3]`. Types: 16 mouse button or wheel, 17 cursor move, 31 keyboard function (Fn layer shortcuts), 32 standard key (value1 modifier bits ctrl 1, shift 2, alt 4, win 8; value2 HID usage), 48 media (consumer code in value1), 96 macro (value1 = macro slot). Type 19 is in the keyboard's own maps but not in the official catalog; the app treats it as protected.
+
+Info reply (`06 05`), little-endian pairs from offset 5: version, pid, firmware, then work mode, link status, battery, charge, profile count, profile, layer count, layer, then sleep (2 bytes). Real reply: pid `0x02A4`, firmware 115, 1 profile, 2 layers, sleep raw `45` (unit unconfirmed).
