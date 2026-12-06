@@ -86,3 +86,11 @@ Info reply (`06 05`), little-endian pairs from offset 5: version, pid, firmware,
 
 ## From the printed manual (`Rogue_User_Manual.pdf`)
 Model AK8671, 67 keys and 1 knob. Default Fn layer: Fn+Z/X/C Bluetooth 1/2/3, Fn+V 2.4G, Fn+A Windows mode, Fn+S Mac mode, Fn+Left Win lock Win key, Fn+K next of 18 RGB effects, Fn+Tab colour, Fn+I backlight on/off, Fn+U/J speed up/down, brightness on Fn+O/L. These match key map type 31 values 8, 9, 10, 11, 14, 13, 7, 3 by position (named in `src/keymap.js`; the match is by position, not confirmed by pressing). Knob: press mute, turn for volume (the press is slot 14; rotation has no slot in the key map). **Long-pressing Fn+I resets the keyboard** (firmware side). Sleep: backlight off after 1 minute, deep sleep after 10 minutes in wireless mode (the manual gives no setting).
+
+## Macro area (from the official app's `A`/`D` functions; real read: all `FF`, so no macros stored)
+Read `06 0C <len> <offLo> <offHi>`: reply is `AA 0C ...` with data at offset 8 (verified, 74 chunks of 56, the last is 8). Write `06 0D <len> <offLo> <offHi> <data>` (up to 59 data bytes, no padding bytes; reply byte unverified). The official app writes the whole 4096 bytes.
+- Bytes 0-63: 16 little-endian offsets, one per macro; `FF FF` = empty. The official writer fills this table with `FF`, then zeros everything after it.
+- Events start at byte 64, packed in order, 4 bytes each: `[delay lo, delay hi, flags, code]`. The delay is in ms (the official editor limits it to 10000) and belongs to that event.
+- flags: bit 7 = last event of this macro; bit 6 = key/button down (clear = up); low 6 bits = kind: 2 keyboard (code = HID usage), 3 mouse button (code 1 left, 2 right, 4 middle, 8 forward, 16 back), 4 wheel up/down (code 1 up, 255 down), 5 wheel left/right.
+- Macro `n` is run by a key map entry of type 96, value1 = n, value2 = 1.
+- An erased area (`FF` everywhere) decodes as 16 empty macros. Writing macros puts zeros after the table, as the official app does.
