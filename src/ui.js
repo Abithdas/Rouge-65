@@ -2,7 +2,7 @@ import { connect } from './device.js';
 import { createController } from './app.js';
 import { createBackup, parseBackup, readFullState } from './backup.js';
 import { readInfo } from './settings.js';
-import { withEntry } from './ui-remap.js';
+import { withEntry, withLayer } from './ui-remap.js';
 import { createKeysTab } from './ui-keys.js';
 import { createMacrosTab } from './ui-macros.js';
 import { createSettingsTab } from './ui-settings.js';
@@ -27,6 +27,7 @@ const keysTab = createKeysTab({
   host: {
     state: () => history?.current,
     backupState: () => backup?.state,
+    resetLayer: layer => run(() => controller.apply(s => withLayer(s, backup.state, layer))),
     change: (layer, slot, entry) => run(() => controller.apply(s => withEntry(s, layer, slot, entry))),
   },
 });

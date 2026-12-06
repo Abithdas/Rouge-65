@@ -1,6 +1,6 @@
 import { KEYS } from './keyboard.js';
 import { describeEntry, isProtected } from './keymap.js';
-import { planRemap, withEntry, filterCatalog, shortName, FN_SLOT } from './ui-remap.js';
+import { planRemap, withEntry, filterCatalog, shortName, FN_SLOT, changedSlots, withLayer } from './ui-remap.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const toEntry = k => ({ type: k.type, value1: k.value1, value2: k.value2, value3: k.value3 });
@@ -36,6 +36,9 @@ export function createKeysTab({ $, host }) {
       b.onclick = () => { layer = i; render(); };
       return b;
     }));
+    const changed = changedSlots(state, host.backupState(), layer);
+    $('layer-reset').disabled = !changed.length;
+    $('layer-changed').textContent = changed.length ? `${changed.length} key${changed.length === 1 ? ' differs' : 's differ'} from your backup on this layer (marked with a dot).` : 'This layer matches your backup.';
     for (const el of board.children) {
       const slot = Number(el.dataset.slot);
       const entry = state.keymap[layer][slot];
@@ -85,6 +88,11 @@ export function createKeysTab({ $, host }) {
     await host.change(layer, index, entry);
   }
 
+  $('layer-reset').onclick = async () => {
+    const count = changedSlots(host.state(), host.backupState(), layer).length;
+    if (!count || !confirm(`Put ${count} key${count === 1 ? '' : 's'} on layer ${layer} back to your backup? You can undo this.`)) return;
+    await host.resetLayer(layer);
+  };
   $('picker-search').oninput = fillPicker;
   $('picker-reset').onclick = () => choose(host.backupState().keymap[layer][target.index]);
   return { render };

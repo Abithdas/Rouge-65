@@ -45,3 +45,17 @@ test('the picker search matches names, ignores case and never offers type 19', (
   const hits = filterCatalog('play').flatMap(g => g.keycodes);
   assert.ok(hits.length > 0 && hits.every(k => k.name.toLowerCase().includes('play')));
 });
+
+import { withLayer, changedSlots } from '../src/ui-remap.js';
+test('resetting a layer restores only that layer to the backup', () => {
+  const e = (v) => ({ type: 32, value1: 0, value2: v, value3: 0 });
+  const saved = { keymap: [[e(1), e(2), e(3)], [e(4), e(5), e(6)]] };
+  const now = { keymap: [[e(1), e(9), e(9)], [e(4), e(8), e(6)]] };
+  assert.deepEqual(changedSlots(now, saved, 0), [1, 2]);
+  assert.deepEqual(changedSlots(now, saved, 1), [1]);
+  assert.deepEqual(changedSlots(now, null, 0), []);
+  const next = withLayer(now, saved, 0);
+  assert.deepEqual(next.keymap[0], saved.keymap[0]);
+  assert.deepEqual(next.keymap[1], now.keymap[1]);
+  assert.notEqual(next, now);
+});

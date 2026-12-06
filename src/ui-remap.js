@@ -42,3 +42,17 @@ export const shortName = entry => {
   const name = describeEntry(entry);
   return name.length > 7 ? name.replace(/^(Numpad|Media|Mouse) ?/, '') : name;
 };
+
+const sameEntry = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Slots on `layer` that differ from the backup.
+export const changedSlots = (state, saved, layer) => saved?.keymap
+  ? state.keymap[layer].flatMap((e, i) => (sameEntry(e, saved.keymap[layer][i]) ? [] : [i]))
+  : [];
+
+// A copy of `state` with one layer put back to what the backup holds.
+export function withLayer(state, saved, layer) {
+  const next = structuredClone(state);
+  next.keymap[layer] = structuredClone(saved.keymap[layer]);
+  return next;
+}
