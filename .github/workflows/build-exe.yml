@@ -10,7 +10,15 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses the SHA-256 Git format, which actions/checkout cannot download.
+      - name: Check out the code
+        shell: pwsh
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          $auth = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("x-access-token:${{ github.token }}"))
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --force FETCH_HEAD
 
       - uses: actions/setup-node@v4
         with:
