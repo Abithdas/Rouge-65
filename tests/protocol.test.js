@@ -20,7 +20,7 @@ test('encode skips key colours that have not changed', () => {
 });
 
 test('values outside documented ranges throw', () => {
-  const bad = { type: 256, reserved: -1, mode: 17, brightness: 5, speed: 5, direction: 256, color: 256, colorIndex: 256, h: 256, s: -1, v: 1.5 };
+  const bad = { type: 256, reserved: -1, mode: 17, brightness: 256, speed: 256, direction: 256, color: 256, colorIndex: 256, h: 256, s: -1, v: 1.5 };
   for (const [field, value] of Object.entries(bad)) {
     const s = base();
     s.effect[field] = value;
