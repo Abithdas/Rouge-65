@@ -9,7 +9,7 @@ import { createSettingsTab } from './ui-settings.js';
 import { createHistory, saveProfile, loadProfiles, exportProfiles, importProfiles } from './history.js';
 import { validateState } from './protocol.js';
 import { EFFECTS, KEYS, CUSTOM } from './keyboard.js';
-import { rgbToHex, hexToRgb, hexToHsv, hsvToHex, valueToPercent, percentToValue } from './color.js';
+import { rgbToHex, hexToRgb, hexToHsv, hsvToHex, valueToPercent, percentToValue, keysPercent, scaleKeys } from './color.js';
 
 const $ = id => document.getElementById(id);
 const CLOSE_HINT = 'Close the official Lethal Black app, then reconnect';
@@ -144,7 +144,12 @@ function render() {
   const chosenColour = mode.color && effect.color === 1;
   $('value-row').hidden = !chosenColour;
   // The 0-4 level did nothing on the real keyboard when a colour is chosen; the percentage is the real brightness.
-  $('brightness-row').hidden = !mode.brightness || chosenColour;
+  // Custom has no keyboard brightness that works either; the slider scales every key colour instead.
+  const custom = effect.mode === CUSTOM;
+  $('keys-value-row').hidden = !custom;
+  $('brightness-row').hidden = !mode.brightness || chosenColour || custom;
+  $('keys-value').value = keysPercent(keys);
+  $('keys-value').nextElementSibling.textContent = `${keysPercent(keys)}%`;
   $('value').value = valueToPercent(effect.v);
   $('value').nextElementSibling.textContent = `${valueToPercent(effect.v)}%`;
   $('dark-warning').hidden = !chosenColour || effect.v >= 13;
@@ -336,6 +341,8 @@ for (const name of ['brightness', 'speed']) {
 }
 $('value').oninput = () => { $('value').nextElementSibling.textContent = `${$('value').value}%`; };
 $('value').onchange = () => { const v = percentToValue(Number($('value').value)); edit(s => { s.v = v; }); };
+$('keys-value').oninput = () => { $('keys-value').nextElementSibling.textContent = `${$('keys-value').value}%`; };
+$('keys-value').onchange = () => { const p = Number($('keys-value').value); edit((e, s) => { s.keys = scaleKeys(s.keys, p); }); };
 $('rainbow').onchange = () => { const on = $('rainbow').checked; edit(s => { s.color = on ? 0 : 1; }); };
 $('color').onchange = () => { const hsv = hexToHsv($('color').value); edit(s => Object.assign(s, hsv, { color: 1 })); };
 $('paint-all').onclick = () => paint(KEYS.map(k => k.index));

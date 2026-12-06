@@ -294,3 +294,15 @@ test('percent brightness maps to the value byte and back', () => {
   assert.equal(valueToPercent(0), 1);
   for (let p = 1; p <= 100; p++) assert.equal(valueToPercent(percentToValue(p)), p, `percent ${p}`);
 });
+
+import { keysPercent, scaleKeys } from '../src/color.js';
+test('custom key brightness scales every key and keeps the colours in proportion', () => {
+  const keys = [[255, 0, 0], [0, 128, 0], [0, 0, 0]];
+  assert.equal(keysPercent(keys), 100);
+  const half = scaleKeys(keys, 50);
+  assert.deepEqual(half, [[128, 0, 0], [0, 64, 0], [0, 0, 0]]);
+  assert.equal(keysPercent(half), 50);
+  assert.deepEqual(scaleKeys(half, 100), [[255, 0, 0], [0, 128, 0], [0, 0, 0]]);
+  assert.deepEqual(scaleKeys([[0, 0, 0]], 50), [[0, 0, 0]]); // nothing to scale
+  assert.equal(keysPercent([[0, 0, 0]]), 100);
+});

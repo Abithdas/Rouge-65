@@ -27,3 +27,17 @@ export function hsvToHex({ h, s, v }) {
 // A smooth brightness: the colour's value byte (0-255) shown as 1-100 percent.
 export const valueToPercent = v => Math.max(1, Math.min(100, Math.round((v * 100) / 255)));
 export const percentToValue = p => Math.round((Math.max(1, Math.min(100, p)) * 255) / 100);
+
+// Custom mode has no brightness setting on the keyboard, so brightness is the brightest channel across all keys.
+export const keysPercent = keys => {
+  const max = Math.max(0, ...keys.flat());
+  return max ? valueToPercent(max) : 100;
+};
+
+// Scales every key so the brightest channel matches `percent`, keeping the colours in proportion.
+export function scaleKeys(keys, percent) {
+  const max = Math.max(0, ...keys.flat());
+  if (!max) return keys.map(k => [...k]);
+  const factor = percentToValue(percent) / max;
+  return keys.map(k => k.map(c => Math.min(255, Math.round(c * factor))));
+}
