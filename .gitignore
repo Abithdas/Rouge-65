@@ -3,3 +3,5 @@
 vendor/
 .superpowers/
 .claude/
+node_modules/
+dist/

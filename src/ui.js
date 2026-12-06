@@ -434,9 +434,15 @@ $('profile-select').onchange = () => {
   const state = name && loadProfiles(localStorage)[name];
   if (state) applyProfile(state);
 };
+// prompt() is not available in the desktop app, so the name is asked in a dialog.
 $('profile-save').onclick = () => {
-  const name = prompt('Name for this lighting profile?')?.trim();
-  if (name) run(() => saveCurrentAs(name.slice(0, 40)));
+  $('name-input').value = '';
+  $('name-dialog').showModal();
+  $('name-input').focus();
+};
+$('name-dialog').onclose = () => {
+  const name = $('name-input').value.trim();
+  if ($('name-dialog').returnValue === 'ok' && name) run(() => saveCurrentAs(name.slice(0, 40)));
 };
 $('export').onclick = () => {
   const link = document.createElement('a');
