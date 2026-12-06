@@ -20,4 +20,4 @@ export function parseBackup(json) {
   return { state, firmware: data.firmware, pid: data.pid, createdAt: data.createdAt };
 }
 
-export const readFullState = device => readState(device, { keymap: true });
+export const readFullState = device => readState(device, { keymap: true, macros: true });

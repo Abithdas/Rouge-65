@@ -1,10 +1,11 @@
 // A stand-in for the keyboard itself: it keeps lighting, key colours and both key maps,
 // and answers the same commands the real one does.
-export function fakeKeyboard({ corruptKeys = false } = {}) {
+export function fakeKeyboard({ corruptKeys = false, corruptMacros = false } = {}) {
   const kb = {
     light: [1, 0, 1, 3, 2, 1, 1, 0, 0, 255, 255],
     colours: Array(225).fill(0),
     keymap: [0, 1].map(layer => Array.from({ length: 75 }, (_, i) => [32, 0, 4 + ((i + layer) % 20), 0])),
+    macroArea: Array(4096).fill(255),
     sent: [],
     fail: null,
   };
@@ -38,6 +39,14 @@ export function fakeKeyboard({ corruptKeys = false } = {}) {
         if (corruptKeys) entry[2] += 1;
         kb.keymap[req[6]][offset(req) / 4] = entry;
         return reply(0x10);
+      }
+      case 0x0c: return reply(0x0c, [req[2], req[3], req[4], 0, 0, 0, ...kb.macroArea.slice(offset(req), offset(req) + req[2])], 2);
+      case 0x0d: {
+        const data = [...req.slice(5, 5 + req[2])];
+        if (corruptMacros === 'table' && offset(req) === 0) data[0] ^= 1; // points the table off an event boundary
+        kb.macroArea.splice(offset(req), data.length, ...data);
+        if (corruptMacros === 'event' && offset(req) <= 64 && offset(req) + data.length > 64) kb.macroArea[64] ^= 1;
+        return reply(0x0d);
       }
       default: return reply(req[1]);
     }

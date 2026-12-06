@@ -81,3 +81,13 @@ test('a backup from other firmware is applied with a warning naming both version
   assert.match(warning, /120/);
   assert.match(warning, /115/);
 });
+
+test('a backup keeps the macros and a bad macro in a file is refused', async () => {
+  const s = await stateOf(fakeKeyboard());
+  s.macros[1] = { events: [{ type: 2, code: 4, down: true, delay: 5 }] };
+  const parsed = parseBackup(JSON.stringify(createBackup(s, info)));
+  assert.deepEqual(parsed.state.macros[1], s.macros[1]);
+  const bad = JSON.parse(JSON.stringify(createBackup(s, info)));
+  bad.state.macros[1].events[0].delay = 99999;
+  assert.throws(() => parseBackup(JSON.stringify(bad)), RangeError);
+});

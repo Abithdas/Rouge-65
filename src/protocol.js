@@ -1,4 +1,5 @@
 // Command bytes are documented in docs/protocol.md. Never add one that is not listed there.
+import { macroReadRequests, decodeMacroArea, decodeMacros, encodeMacros, macroWrites } from './macros.js';
 import { LAYERS, keymapReadRequests, decodeKeymap, encodeKeyWrite, validateStoredEntry } from './keymap.js';
 
 export const KEY_SLOTS = 75;
@@ -38,6 +39,7 @@ export function validateState(state) {
     }
     keymap.flat().forEach(validateStoredEntry);
   }
+  if (state.macros != null) encodeMacros(state.macros); // throws RangeError for anything the keyboard cannot hold
 }
 
 // Same field order as a state read from the keyboard, with anything missing filled from `base`.
@@ -45,7 +47,8 @@ export function normalise(state, base = null) {
   validateState(state);
   const effect = Object.fromEntries(Object.keys(FIELDS).map(name => [name, state.effect[name] ?? 0]));
   const keymap = state.keymap ?? base?.keymap;
-  return { effect, keys: state.keys ?? base?.keys ?? null, ...(keymap ? { keymap } : {}) };
+  const macros = state.macros ?? base?.macros;
+  return { effect, keys: state.keys ?? base?.keys ?? null, ...(keymap ? { keymap } : {}), ...(macros ? { macros } : {}) };
 }
 
 function keyReports(keys) {
@@ -68,27 +71,34 @@ function keyMapReports(keymap, previous) {
 export function encode(state, previous = null) {
   validateState(state);
   const light = report([6, 11, 11, 0, 0, ...Object.keys(FIELDS).map(name => state.effect[name] ?? 0)]);
+  const macros = state.macros && !same(state.macros, previous?.macros) ? macroWrites(state.macros, previous?.macros ?? null) : [];
   const keyMap = state.keymap && !same(state.keymap, previous?.keymap) ? keyMapReports(state.keymap, previous?.keymap) : [];
   const colours = state.keys && !same(state.keys, previous?.keys) ? keyReports(state.keys) : [];
-  return [...keyMap, ...colours, light];
+  return [...macros, ...keyMap, ...colours, light];
 }
 
 // The keyboard answers a key map read with command 7, every other request with its own command.
 export const replyCommand = request => (request[1] === 8 ? 7 : request[1]);
 
-export function readRequests({ keymap = false } = {}) {
+export function readRequests({ keymap = false, macros = false } = {}) {
   const base = [report([6, 10]), ...OFFSETS.map(offset => report([6, 19, 58, offset]))];
-  return keymap ? [...base, ...Array.from({ length: LAYERS }, (_, l) => keymapReadRequests(l)).flat()] : base;
+  const maps = keymap ? Array.from({ length: LAYERS }, (_, l) => keymapReadRequests(l)).flat() : [];
+  return [...base, ...maps, ...(macros ? macroReadRequests() : [])];
 }
 
-export function decode(replies, { keymap = false } = {}) {
+export function decode(replies, { keymap = false, macros = false } = {}) {
   const [light, ...rest] = replies;
   const chunks = rest.slice(0, OFFSETS.length);
   const effect = Object.fromEntries(Object.keys(FIELDS).map((name, i) => [name, light[5 + i]]));
   const flat = chunks.flatMap((r, n) => [...r.slice(8, 8 + Math.min(CHUNK, KEY_BYTES - OFFSETS[n]))]);
   const keys = Array.from({ length: KEY_SLOTS }, (_, i) => flat.slice(i * 3, i * 3 + 3));
-  const maps = rest.slice(OFFSETS.length);
+  const maps = rest.slice(OFFSETS.length, OFFSETS.length + (keymap ? LAYERS * 6 : 0));
+  const macroReplies = rest.slice(OFFSETS.length + maps.length);
   const state = { effect, keys, ...(keymap ? { keymap: [0, 1].map(l => decodeKeymap(maps.slice(l * 6, l * 6 + 6))) } : {}) };
+  // A macro area this app cannot read is left out (the Macros tab says so) rather than blocking everything else.
+  if (macros) {
+    try { state.macros = decodeMacros(decodeMacroArea(macroReplies)); } catch (error) { if (!(error instanceof RangeError)) throw error; }
+  }
   validateState(state);
   return state;
 }

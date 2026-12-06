@@ -1,11 +1,12 @@
 import { encode, decode, readRequests, normalise, replyCommand } from './protocol.js';
 import { keymapReadRequests, decodeKeymap, describeEntry } from './keymap.js';
+import { macroReadRequests, decodeMacroArea, decodeMacros } from './macros.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Another program using the keyboard can steal or inject replies, so two reads must agree.
-export async function readState(device, { keymap = false } = {}) {
-  const read = async () => decode(await device.send(readRequests({ keymap }), { replyFor: replyCommand }), { keymap });
+export async function readState(device, { keymap = false, macros = false } = {}) {
+  const read = async () => decode(await device.send(readRequests({ keymap, macros }), { replyFor: replyCommand }), { keymap, macros });
   const first = await read();
   const second = await read();
   if (!same(first, second)) throw new Error('The keyboard gave two different answers. Close the official Lethal Black app, then reconnect');
@@ -32,11 +33,28 @@ export function createController({ device, history, backupRequired = false, firm
     try {
       await device.send(encode(next, before), { replyFor: replyCommand });
       await verifyKeymap(next, before);
+      await verifyMacros(next, before);
     } catch (error) {
       unsure = true;
       throw error;
     }
     unsure = false;
+  }
+
+  // Reads the whole macro area back and compares it with what was asked for.
+  async function verifyMacros(next, before) {
+    if (!next.macros || same(next.macros, before?.macros)) return;
+    let actual;
+    try {
+      actual = decodeMacros(decodeMacroArea(await device.send(macroReadRequests(), { replyFor: replyCommand })));
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      throw new Error('The keyboard saved its macros in a form this app cannot read');
+    }
+    const slot = next.macros.findIndex((m, i) => !same(m, actual[i]));
+    if (slot < 0) return;
+    history.commit({ ...structuredClone(next), macros: actual });
+    throw new Error(`The keyboard saved something different in macro ${slot}`);
   }
 
   // Reads back every layer that was written and compares it with what was asked for.
@@ -87,7 +105,7 @@ export function createController({ device, history, backupRequired = false, firm
     }),
     // Reads the keyboard and records anything that differs, e.g. an Fn shortcut.
     refresh: () => enqueue(async () => {
-      const state = await readState(device, { keymap: Boolean(history.current.keymap) });
+      const state = await readState(device, { keymap: Boolean(history.current.keymap), macros: Boolean(history.current.macros) });
       unsure = false;
       if (!same(state, history.current)) history.commit(state);
     }),

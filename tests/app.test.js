@@ -172,3 +172,59 @@ test('a keyboard that saves something else is reported and history shows the tru
     /saved something different for .* on layer 1/);
   assert.deepEqual(Object.values(history.current.keymap[1][14]), kb.keymap[1][14]);
 });
+
+import { readFullState } from '../src/backup.js';
+
+async function macroSetup(options) {
+  const kb = fakeKeyboard(options);
+  const history = createHistory(await readFullState(kb.device));
+  return { kb, history, c: createController({ device: kb.device, history }) };
+}
+const withMacro = s => {
+  const n = structuredClone(s);
+  n.macros[2] = { events: [{ type: 2, code: 4, down: true, delay: 0 }, { type: 2, code: 4, down: false, delay: 30 }] };
+  return n;
+};
+
+test('the full read includes sixteen empty macros from an erased area', async () => {
+  const { history } = await macroSetup();
+  assert.equal(history.current.macros.length, 16);
+  assert.ok(history.current.macros.every(m => m.events.length === 0));
+});
+
+test('a macro is written, read back and can be undone', async () => {
+  const { kb, history, c } = await macroSetup();
+  await c.apply(withMacro);
+  assert.deepEqual(kb.macroArea.slice(64, 72), [0, 0, 66, 4, 30, 0, 130, 4]);
+  assert.equal(history.current.macros[2].events.length, 2);
+  await c.undo();
+  assert.deepEqual(history.current.macros[2], { events: [] });
+  assert.deepEqual(kb.macroArea.slice(4, 6), [255, 255]); // the table no longer points at the macro
+});
+
+test('an unchanged macro set writes nothing', async () => {
+  const { kb, c } = await macroSetup();
+  await c.apply(withMacro);
+  kb.sent.length = 0;
+  await c.apply(withMacro);
+  assert.equal(kb.sent.length, 0);
+});
+
+test('a macro the keyboard saves wrongly is reported and history shows the truth', async () => {
+  const { history, c } = await macroSetup({ corruptMacros: 'event' });
+  await assert.rejects(c.apply(withMacro), /saved something different in macro 2/);
+  assert.equal(history.current.macros[2].events[0].delay, 1); // the byte the keyboard really holds
+});
+
+test('a macro table the keyboard saves unreadably is reported', async () => {
+  const { c } = await macroSetup({ corruptMacros: 'table' });
+  await assert.rejects(c.apply(withMacro), /cannot read/);
+});
+
+test('an unreadable macro area leaves macros out without blocking the rest', async () => {
+  const kb = fakeKeyboard();
+  kb.macroArea[0] = 255; kb.macroArea[1] = 15; // offset 4095 is not on an event boundary
+  const state = await readFullState(kb.device);
+  assert.equal(state.macros, undefined);
+  assert.equal(state.keymap.length, 2);
+});
