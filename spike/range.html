@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Rogue 65 brightness and speed range test</title>
+<style>body{font:16px system-ui;max-width:44rem;margin:2rem auto;padding:0 1rem}button{font:inherit;padding:.5rem 1rem;margin:.25rem .5rem .25rem 0}pre{white-space:pre-wrap}.row{margin:.75rem 0}</style>
+<h1>Brightness and speed range test</h1>
+<p>Close the official app, use the USB cable, and choose an effect that shows speed (for example Breath or Color Loop) before you start. Try the buttons <b>in order, one at a time</b>, and look at the keyboard after each. Stop at the first value that does anything odd and press <b>Restore original</b>.</p>
+<button id="connect">1. Connect</button>
+<button id="restore" disabled>Restore original</button>
+<div class="row">Brightness: <span id="b"></span></div>
+<div class="row">Speed: <span id="s"></span></div>
+<pre id="log"></pre>
+<script type="module">
+import { connect } from '../src/device.js';
+
+const $ = id => document.getElementById(id);
+const log = t => { $('log').textContent += t + '\n'; };
+const run = fn => async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
+const report = bytes => { const d = new Uint8Array(64); d.set(bytes); return d; };
+const TRIES = [5, 6, 8, 10, 20, 50, 100];
+let device, original;
+
+const read = async () => [...(await device.send([report([6, 10])]))[0].slice(5, 16)];
+async function set(index, value) {
+  const bytes = [...original];
+  bytes[index] = value;
+  await device.send([report([6, 11, 11, 0, 0, ...bytes])]);
+  const now = await read();
+  log(`wrote ${index === 3 ? 'brightness' : 'speed'} ${value}; keyboard reports ${now[index]} -> ${now[index] === value ? 'kept as written' : 'changed to ' + now[index]}`);
+}
+const level = (index, values) => values.map(v => Object.assign(document.createElement('button'), { textContent: String(v), onclick: run(() => set(index, v)) }));
+
+$('connect').onclick = run(async () => {
+  device = await connect();
+  original = await read();
+  log(`connected. original lighting bytes: ${original.join(' ')} (brightness ${original[3]}, speed ${original[4]})`);
+  $('b').replaceChildren(...level(3, [0, 1, 2, 3, 4, ...TRIES]));
+  $('s').replaceChildren(...level(4, [0, 1, 2, 3, 4, ...TRIES]));
+  $('restore').disabled = false;
+});
+$('restore').onclick = run(async () => {
+  await device.send([report([6, 11, 11, 0, 0, ...original])]);
+  log('restored: ' + (await read()).join(' '));
+});
+</script>
