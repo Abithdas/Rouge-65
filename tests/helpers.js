@@ -1,11 +1,13 @@
 // A stand-in for the keyboard itself: it keeps lighting, key colours and both key maps,
 // and answers the same commands the real one does.
-export function fakeKeyboard({ corruptKeys = false, corruptMacros = false } = {}) {
+export function fakeKeyboard({ corruptKeys = false, corruptMacros = false, corruptSleep = false } = {}) {
   const kb = {
     light: [1, 0, 1, 3, 2, 1, 1, 0, 0, 255, 255],
     colours: Array(225).fill(0),
     keymap: [0, 1].map(layer => Array.from({ length: 75 }, (_, i) => [32, 0, 4 + ((i + layer) % 20), 0])),
     macroArea: Array(4096).fill(255),
+    sleep: 45,
+    resets: 0,
     sent: [],
     fail: null,
   };
@@ -21,7 +23,9 @@ export function fakeKeyboard({ corruptKeys = false, corruptMacros = false } = {}
   function handle(req) {
     kb.sent.push([...req]);
     switch (req[1]) {
-      case 5: return reply(5, [0, 0, 0, 1, 0, 0xa4, 0x02, 115, 0], 2);
+      case 5: return reply(5, [0x10, 0, 0, 1, 0, 0xa4, 0x02, 115, 0, 1, 1, 0, 3, 1, 0, 2, 0, kb.sleep & 255, kb.sleep >> 8], 2);
+      case 0xfc: kb.sleep = (req[5] | (req[6] << 8)) + (corruptSleep ? 1 : 0); return reply(0xfc);
+      case 0x0f: if (req[2] === 255) kb.resets += 1; return reply(0x0f);
       case 10: return reply(10, [11, 0, 0, ...kb.light], 2);
       case 0x0b: kb.light = [...req.slice(5, 16)]; return reply(0x0b);
       case 0x13: return reply(0x13, [0x3a, req[3], req[4], 0, 0, 0, ...kb.colours.slice(offset(req), offset(req) + 56)], 2);

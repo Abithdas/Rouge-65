@@ -228,3 +228,58 @@ test('an unreadable macro area leaves macros out without blocking the rest', asy
   assert.equal(state.macros, undefined);
   assert.equal(state.keymap.length, 2);
 });
+
+test('the full read includes the sleep time', async () => {
+  const kb = fakeKeyboard();
+  assert.equal((await readFullState(kb.device)).sleep, 45);
+});
+
+test('a sleep change is written, read back and undone', async () => {
+  const kb = fakeKeyboard();
+  const history = createHistory(await readFullState(kb.device));
+  const c = createController({ device: kb.device, history });
+  await c.apply(s => ({ ...s, sleep: 300 }));
+  assert.equal(kb.sleep, 300);
+  await c.undo();
+  assert.equal(kb.sleep, 45);
+});
+
+test('a sleep time the keyboard stores wrongly is reported', async () => {
+  const kb = fakeKeyboard({ corruptSleep: true });
+  const history = createHistory(await readFullState(kb.device));
+  const c = createController({ device: kb.device, history });
+  await assert.rejects(c.apply(s => ({ ...s, sleep: 300 })), /different sleep time \(301 seconds\)/);
+  assert.equal(history.current.sleep, 301);
+});
+
+test('a sleep value that cannot fit in two bytes is never sent', async () => {
+  const kb = fakeKeyboard();
+  const history = createHistory(await readFullState(kb.device));
+  const c = createController({ device: kb.device, history });
+  kb.sent.length = 0;
+  await assert.rejects(c.apply(s => ({ ...s, sleep: 70000 })), RangeError);
+  assert.equal(kb.sent.length, 0);
+});
+
+test('factory reset sends nothing unless RESET is typed and a backup exists', async () => {
+  const kb = fakeKeyboard();
+  const history = createHistory(await readFullState(kb.device));
+  const c = createController({ device: kb.device, history, backupRequired: true });
+  await assert.rejects(c.factoryReset('RESET'), /Take a backup first/);
+  c.markBackedUp();
+  for (const text of ['reset', 'RESET ', '', undefined]) await assert.rejects(c.factoryReset(text), /Type RESET/);
+  assert.equal(kb.resets, 0);
+  await c.factoryReset('RESET');
+  assert.equal(kb.resets, 1);
+  assert.deepEqual(kb.sent.filter(r => r[1] === 0x0f).map(r => r[2]), [255]);
+});
+
+test('after a factory reset the next change rewrites everything', async () => {
+  const kb = fakeKeyboard();
+  const history = createHistory(await readFullState(kb.device));
+  const c = createController({ device: kb.device, history });
+  await c.factoryReset('RESET');
+  kb.sent.length = 0;
+  await c.apply(s => ({ ...s, sleep: 300 }));
+  assert.ok(kb.sent.some(r => r[1] === 0x12)); // key colours were sent again
+});

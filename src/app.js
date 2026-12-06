@@ -1,12 +1,13 @@
 import { encode, decode, readRequests, normalise, replyCommand } from './protocol.js';
 import { keymapReadRequests, decodeKeymap, describeEntry } from './keymap.js';
+import { infoRequest, decodeInfo, resetWrite, confirmReset } from './settings.js';
 import { macroReadRequests, decodeMacroArea, decodeMacros } from './macros.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Another program using the keyboard can steal or inject replies, so two reads must agree.
-export async function readState(device, { keymap = false, macros = false } = {}) {
-  const read = async () => decode(await device.send(readRequests({ keymap, macros }), { replyFor: replyCommand }), { keymap, macros });
+export async function readState(device, { keymap = false, macros = false, sleep = false } = {}) {
+  const read = async () => decode(await device.send(readRequests({ keymap, macros, sleep }), { replyFor: replyCommand }), { keymap, macros, sleep });
   const first = await read();
   const second = await read();
   if (!same(first, second)) throw new Error('The keyboard gave two different answers. Close the official Lethal Black app, then reconnect');
@@ -34,11 +35,21 @@ export function createController({ device, history, backupRequired = false, firm
       await device.send(encode(next, before), { replyFor: replyCommand });
       await verifyKeymap(next, before);
       await verifyMacros(next, before);
+      await verifySleep(next, before);
     } catch (error) {
       unsure = true;
       throw error;
     }
     unsure = false;
+  }
+
+  async function verifySleep(next, before) {
+    if (next.sleep == null || next.sleep === before?.sleep) return;
+    const [reply] = await device.send([infoRequest()], { replyFor: replyCommand });
+    const actual = decodeInfo(reply).sleep;
+    if (actual === next.sleep) return;
+    history.commit({ ...structuredClone(next), sleep: actual });
+    throw new Error(`The keyboard saved a different sleep time (${actual} seconds)`);
   }
 
   // Reads the whole macro area back and compares it with what was asked for.
@@ -96,6 +107,12 @@ export function createController({ device, history, backupRequired = false, firm
       return change(history.original);
     }, { gated: true }),
     markBackedUp: () => { backedUp = true; },
+    // Wipes the keyboard. Only the typed word RESET gets this far; the state is then unknown until refresh().
+    factoryReset: text => enqueue(async () => {
+      if (!confirmReset(text)) throw new Error('Type RESET to confirm');
+      unsure = true;
+      await device.send([resetWrite()], { replyFor: replyCommand });
+    }, { gated: true }),
     // One undoable step. A backup from other firmware still applies, with a warning.
     restoreBackup: backup => enqueue(async () => {
       await change(backup.state);
@@ -105,7 +122,7 @@ export function createController({ device, history, backupRequired = false, firm
     }),
     // Reads the keyboard and records anything that differs, e.g. an Fn shortcut.
     refresh: () => enqueue(async () => {
-      const state = await readState(device, { keymap: Boolean(history.current.keymap), macros: Boolean(history.current.macros) });
+      const state = await readState(device, { keymap: Boolean(history.current.keymap), macros: Boolean(history.current.macros), sleep: history.current.sleep != null });
       unsure = false;
       if (!same(state, history.current)) history.commit(state);
     }),
