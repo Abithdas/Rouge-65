@@ -1,0 +1,17 @@
+[package]
+name = "rogue65-control"
+version = "1.0.0"
+description = "Rogue 65 control"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+hidapi = "2"
+
+[profile.release]
+opt-level = "s"
+strip = true
+panic = "abort"
