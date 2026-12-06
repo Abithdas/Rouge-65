@@ -57,3 +57,14 @@ test('entries are described by name', () => {
   assert.equal(describeEntry({ type: 32, value1: 0, value2: 41, value3: 0 }), 'Esc');
   assert.equal(describeEntry({ type: 19, value1: 0, value2: 0, value3: 0 }), 'Type 19 0 0 0');
 });
+
+test('Fn-layer functions the official app leaves unnamed are named from the manual', () => {
+  const name = v => describeEntry({ type: 31, value1: v, value2: 0, value3: 0 });
+  assert.equal(name(8), 'Bluetooth 1');
+  assert.equal(name(11), '2.4G Receiver');
+  assert.equal(name(14), 'Windows Mode');
+  assert.equal(name(13), 'Mac Mode');
+  assert.equal(name(7), 'Lock Win Key');
+  assert.equal(name(3), 'Next Effect');
+  assert.match(name(99), /^Type 31 99/);
+});

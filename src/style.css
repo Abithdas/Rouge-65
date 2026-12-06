@@ -52,3 +52,4 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
 #picker-list h3 { margin: .75rem 0 .4rem; font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 #picker-list div { display: flex; flex-wrap: wrap; gap: .4rem; }
 #picker-list button { background: var(--bg); }
+.keycap span { font-size: .68rem; max-width: 100%; overflow-wrap: anywhere; }

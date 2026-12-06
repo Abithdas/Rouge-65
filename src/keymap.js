@@ -55,8 +55,16 @@ export function encodeKeyWrite(layer, slot, entry) {
 // Entries of a type the official app never offers (such as 19) may be what keeps the Fn layer reachable.
 export const isProtected = entry => !KNOWN.has(entry.type);
 
+// Fn-layer functions the official app does not name, taken from the printed manual by key position.
+const FN_FUNCTIONS = {
+  3: 'Next Effect', 7: 'Lock Win Key', 8: 'Bluetooth 1', 9: 'Bluetooth 2', 10: 'Bluetooth 3',
+  11: '2.4G Receiver', 13: 'Mac Mode', 14: 'Windows Mode',
+};
+
 export function describeEntry(entry) {
   const match = CATALOG.flatMap(g => g.keycodes).find(k =>
     k.type === entry.type && k.value1 === entry.value1 && k.value2 === entry.value2 && k.value3 === entry.value3);
-  return match ? match.name : `Type ${entry.type} ${entry.value1} ${entry.value2} ${entry.value3}`;
+  if (match) return match.name;
+  if (entry.type === 31 && entry.value2 === 0 && entry.value3 === 0 && FN_FUNCTIONS[entry.value1]) return FN_FUNCTIONS[entry.value1];
+  return `Type ${entry.type} ${entry.value1} ${entry.value2} ${entry.value3}`;
 }
