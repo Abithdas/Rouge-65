@@ -146,3 +146,29 @@ test('reads that disagree are rejected', async () => {
   device.send = async () => readReply(n++ % 2);
   await assert.rejects(readState(device), /Close the official Lethal Black app/);
 });
+
+import { fakeKeyboard, entry } from './helpers.js';
+
+async function keymapSetup(options) {
+  const kb = fakeKeyboard(options);
+  const initial = await readState(kb.device, { keymap: true });
+  const history = createHistory(initial);
+  return { kb, history, c: createController({ device: kb.device, history }) };
+}
+
+test('a key change writes one key and reads it back', async () => {
+  const { kb, history, c } = await keymapSetup();
+  kb.sent.length = 0;
+  await c.apply(s => { const n = structuredClone(s); n.keymap[1][14] = entry(48, 205, 0); return n; });
+  assert.deepEqual(kb.keymap[1][14], [48, 205, 0, 0]);
+  assert.equal(kb.sent.filter(r => r[1] === 0x10).length, 1);
+  assert.equal(history.canUndo, true);
+});
+
+test('a keyboard that saves something else is reported and history shows the truth', async () => {
+  const { kb, history, c } = await keymapSetup({ corruptKeys: true });
+  await assert.rejects(
+    c.apply(s => { const n = structuredClone(s); n.keymap[1][14] = entry(48, 205, 0); return n; }),
+    /saved something different for .* on layer 1/);
+  assert.deepEqual(Object.values(history.current.keymap[1][14]), kb.keymap[1][14]);
+});

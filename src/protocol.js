@@ -1,4 +1,6 @@
 // Command bytes are documented in docs/protocol.md. Never add one that is not listed there.
+import { LAYERS, keymapReadRequests, decodeKeymap, encodeKeyWrite, validateStoredEntry } from './keymap.js';
+
 export const KEY_SLOTS = 75;
 const KEY_BYTES = KEY_SLOTS * 3;
 const CHUNK = 56;
@@ -24,18 +26,26 @@ export function validateState(state) {
     const value = name === 'reserved' ? effect[name] ?? 0 : effect[name];
     if (!isByte(value, max)) throw new RangeError(`${name} must be a whole number from 0 to ${max}`);
   }
-  const { keys } = state;
-  if (keys == null) return;
-  const valid = Array.isArray(keys) && keys.length === KEY_SLOTS &&
-    keys.every(k => Array.isArray(k) && k.length === 3 && k.every(c => isByte(c)));
-  if (!valid) throw new RangeError(`Key colours must be ${KEY_SLOTS} red, green, blue triples`);
+  const { keys, keymap } = state;
+  if (keys != null) {
+    const valid = Array.isArray(keys) && keys.length === KEY_SLOTS &&
+      keys.every(k => Array.isArray(k) && k.length === 3 && k.every(c => isByte(c)));
+    if (!valid) throw new RangeError(`Key colours must be ${KEY_SLOTS} red, green, blue triples`);
+  }
+  if (keymap != null) {
+    if (!Array.isArray(keymap) || keymap.length !== LAYERS || keymap.some(l => !Array.isArray(l) || l.length !== KEY_SLOTS)) {
+      throw new RangeError(`The key map must have ${LAYERS} layers of ${KEY_SLOTS} keys`);
+    }
+    keymap.flat().forEach(validateStoredEntry);
+  }
 }
 
 // Same field order as a state read from the keyboard, with anything missing filled from `base`.
 export function normalise(state, base = null) {
   validateState(state);
   const effect = Object.fromEntries(Object.keys(FIELDS).map(name => [name, state.effect[name] ?? 0]));
-  return { effect, keys: state.keys ?? base?.keys ?? null };
+  const keymap = state.keymap ?? base?.keymap;
+  return { effect, keys: state.keys ?? base?.keys ?? null, ...(keymap ? { keymap } : {}) };
 }
 
 function keyReports(keys) {
@@ -47,23 +57,38 @@ function keyReports(keys) {
   });
 }
 
-// Reports that move the keyboard from `previous` to `state`. Unchanged key colours are not rewritten.
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function keyMapReports(keymap, previous) {
+  return keymap.flatMap((layer, l) => layer.flatMap((entry, slot) =>
+    previous && same(entry, previous[l]?.[slot]) ? [] : [encodeKeyWrite(l, slot, entry)]));
+}
+
+// Reports that move the keyboard from `previous` to `state`. Anything unchanged is not rewritten.
 export function encode(state, previous = null) {
   validateState(state);
   const light = report([6, 11, 11, 0, 0, ...Object.keys(FIELDS).map(name => state.effect[name] ?? 0)]);
-  const changed = state.keys && JSON.stringify(state.keys) !== JSON.stringify(previous?.keys);
-  return changed ? [...keyReports(state.keys), light] : [light];
+  const keyMap = state.keymap && !same(state.keymap, previous?.keymap) ? keyMapReports(state.keymap, previous?.keymap) : [];
+  const colours = state.keys && !same(state.keys, previous?.keys) ? keyReports(state.keys) : [];
+  return [...keyMap, ...colours, light];
 }
 
-export function readRequests() {
-  return [report([6, 10]), ...OFFSETS.map(offset => report([6, 19, 58, offset]))];
+// The keyboard answers a key map read with command 7, every other request with its own command.
+export const replyCommand = request => (request[1] === 8 ? 7 : request[1]);
+
+export function readRequests({ keymap = false } = {}) {
+  const base = [report([6, 10]), ...OFFSETS.map(offset => report([6, 19, 58, offset]))];
+  return keymap ? [...base, ...Array.from({ length: LAYERS }, (_, l) => keymapReadRequests(l)).flat()] : base;
 }
 
-export function decode([light, ...chunks]) {
+export function decode(replies, { keymap = false } = {}) {
+  const [light, ...rest] = replies;
+  const chunks = rest.slice(0, OFFSETS.length);
   const effect = Object.fromEntries(Object.keys(FIELDS).map((name, i) => [name, light[5 + i]]));
   const flat = chunks.flatMap((r, n) => [...r.slice(8, 8 + Math.min(CHUNK, KEY_BYTES - OFFSETS[n]))]);
   const keys = Array.from({ length: KEY_SLOTS }, (_, i) => flat.slice(i * 3, i * 3 + 3));
-  const state = { effect, keys };
+  const maps = rest.slice(OFFSETS.length);
+  const state = { effect, keys, ...(keymap ? { keymap: [0, 1].map(l => decodeKeymap(maps.slice(l * 6, l * 6 + 6))) } : {}) };
   validateState(state);
   return state;
 }

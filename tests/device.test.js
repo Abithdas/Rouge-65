@@ -78,3 +78,15 @@ test('unplugging fails the pending write and notifies', async () => {
   await assert.rejects(pending, /disconnected/);
   assert.equal(gone, true);
 });
+
+test('replyFor lets a request wait for a different reply command', async () => {
+  const hid = fakeHid();
+  hid.dev.sendReport = async function (id, data) {
+    const r = new Uint8Array(64);
+    r.set([0xaa, 7, 9]);
+    queueMicrotask(() => this.oninputreport({ data: new DataView(r.buffer) }));
+  };
+  const dev = await connect(hid);
+  const [r] = await dev.send([report(8)], { replyFor: () => 7 });
+  assert.equal(r[2], 9);
+});

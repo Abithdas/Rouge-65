@@ -1,0 +1,55 @@
+// A stand-in for the keyboard itself: it keeps lighting, key colours and both key maps,
+// and answers the same commands the real one does.
+export function fakeKeyboard({ corruptKeys = false } = {}) {
+  const kb = {
+    light: [1, 0, 1, 3, 2, 1, 1, 0, 0, 255, 255],
+    colours: Array(225).fill(0),
+    keymap: [0, 1].map(layer => Array.from({ length: 75 }, (_, i) => [32, 0, 4 + ((i + layer) % 20), 0])),
+    sent: [],
+    fail: null,
+  };
+  const reply = (command, data = [], at = 1) => {
+    const r = new Uint8Array(64);
+    r[0] = 0xaa;
+    r[1] = command;
+    r.set(data, at);
+    return r;
+  };
+  const offset = req => req[3] | (req[4] << 8);
+
+  function handle(req) {
+    kb.sent.push([...req]);
+    switch (req[1]) {
+      case 10: return reply(10, [11, 0, 0, ...kb.light], 2);
+      case 0x0b: kb.light = [...req.slice(5, 16)]; return reply(0x0b);
+      case 0x13: return reply(0x13, [0x3a, req[3], req[4], 0, 0, 0, ...kb.colours.slice(offset(req), offset(req) + 56)], 2);
+      case 0x12: {
+        const length = req[2] === 59 ? 56 : req[2] - 3;
+        kb.colours.splice(offset(req), length, ...req.slice(8, 8 + length));
+        return reply(0x12);
+      }
+      case 8: {
+        const flat = kb.keymap[req[6]].flat();
+        return reply(7, [0x3a, req[3], req[4], 0, 0, 0, ...flat.slice(offset(req), offset(req) + 56)], 2);
+      }
+      case 0x10: {
+        const entry = [...req.slice(8, 12)];
+        if (corruptKeys) entry[2] += 1;
+        kb.keymap[req[6]][offset(req) / 4] = entry;
+        return reply(0x10);
+      }
+      default: return reply(req[1]);
+    }
+  }
+
+  kb.device = {
+    async send(reports) {
+      await new Promise(r => setTimeout(r, 0));
+      if (kb.fail) throw new Error(kb.fail);
+      return reports.map(handle);
+    },
+  };
+  return kb;
+}
+
+export const entry = (type, value1, value2, value3 = 0) => ({ type, value1, value2, value3 });

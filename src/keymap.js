@@ -17,10 +17,19 @@ function checkLayer(layer) {
   if (!Number.isInteger(layer) || layer < 0 || layer >= LAYERS) throw new RangeError(`Layer must be 0 to ${LAYERS - 1}`);
 }
 
-export function validateEntry(entry) {
+const hasBytes = entry => {
   const fields = entry && [entry.type, entry.value1, entry.value2, entry.value3];
-  if (!fields || !fields.every(isByte) || !TYPES.includes(entry.type)) throw new RangeError('Not a valid key assignment');
+  return Boolean(fields) && fields.every(isByte);
+};
+
+// Strict: for assignments a person picks. Entries read from the keyboard (such as type 19) are only byte-checked.
+export function validateEntry(entry) {
+  if (!hasBytes(entry) || !TYPES.includes(entry.type)) throw new RangeError('Not a valid key assignment');
 }
+
+export const validateStoredEntry = entry => {
+  if (!hasBytes(entry)) throw new RangeError('Not a valid key assignment');
+};
 
 export function keymapReadRequests(layer) {
   checkLayer(layer);
@@ -38,7 +47,7 @@ export function decodeKeymap(replies) {
 export function encodeKeyWrite(layer, slot, entry) {
   checkLayer(layer);
   if (!Number.isInteger(slot) || slot < 0 || slot >= KEY_SLOTS) throw new RangeError(`Key slot must be 0 to ${KEY_SLOTS - 1}`);
-  validateEntry(entry);
+  validateStoredEntry(entry);
   const offset = slot * 4;
   return report([6, 0x10, 7, offset & 255, offset >> 8, 0, layer, 0, entry.type, entry.value1, entry.value2, entry.value3]);
 }

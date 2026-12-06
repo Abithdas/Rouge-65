@@ -52,3 +52,31 @@ test('decode keeps the lighting bytes exactly', () => {
   assert.equal(state.keys.length, 75);
   assert.deepEqual(state.keys[74], [222, 223, 224]);
 });
+
+import { replyCommand, readRequests as rr, decode as dec, encode as enc } from '../src/protocol.js';
+import { encodeKeyWrite } from '../src/keymap.js';
+import { fakeKeyboard, entry } from './helpers.js';
+import { readState as readAll } from '../src/app.js';
+
+test('a key map read is answered with command 7', () => {
+  assert.equal(replyCommand(rr({ keymap: true })[6]), 7);
+  assert.equal(replyCommand(rr()[0]), 10);
+});
+
+test('decode reads both key map layers', async () => {
+  const kb = fakeKeyboard();
+  const state = await readAll(kb.device, { keymap: true });
+  assert.equal(state.keymap.length, 2);
+  assert.deepEqual(state.keymap[0][0], { type: 32, value1: 0, value2: 4, value3: 0 });
+  assert.equal(dec(await kb.device.send(rr())).keymap, undefined);
+});
+
+test('one changed key gives one report', async () => {
+  const kb = fakeKeyboard();
+  const prev = await readAll(kb.device, { keymap: true });
+  const next = structuredClone(prev);
+  next.keymap[1][14] = entry(48, 205, 0);
+  const out = enc(next, prev);
+  assert.equal(out.length, 2);
+  assert.deepEqual([...out[0]], [...encodeKeyWrite(1, 14, next.keymap[1][14])]);
+});

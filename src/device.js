@@ -19,9 +19,9 @@ function createDevice(raw, hid) {
     onExternalChange: () => {},
     onDisconnect: () => {},
 
-    async send(reports, { timeoutMs = 1000 } = {}) {
+    async send(reports, { timeoutMs = 1000, replyFor = request => request[1] } = {}) {
       const replies = [];
-      for (const data of reports) replies.push(await exchange(data, timeoutMs));
+      for (const data of reports) replies.push(await exchange(data, timeoutMs, replyFor(data)));
       return replies;
     },
 
@@ -33,7 +33,7 @@ function createDevice(raw, hid) {
     },
   };
 
-  function exchange(data, timeoutMs) {
+  function exchange(data, timeoutMs, command) {
     if (dead) return Promise.reject(new Error(dead));
     return new Promise((resolve, reject) => {
       const finish = (fn, value) => {
@@ -47,7 +47,7 @@ function createDevice(raw, hid) {
         finish(reject, new Error('The keyboard did not reply. Reconnect it and try again'));
       }, timeoutMs);
       waiting = {
-        command: data[1],
+        command,
         resolve: reply => finish(resolve, reply),
         reject: error => finish(reject, error),
       };
