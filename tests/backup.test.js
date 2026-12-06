@@ -91,3 +91,26 @@ test('a backup keeps the macros and a bad macro in a file is refused', async () 
   bad.state.macros[1].events[0].delay = 99999;
   assert.throws(() => parseBackup(JSON.stringify(bad)), RangeError);
 });
+
+import { backupWarnings } from '../src/backup.js';
+import { effectInfo } from '../src/keyboard.js';
+test('a backup with values the official app never writes gets warnings', () => {
+  const key = v => ({ type: 32, value1: 0, value2: v, value3: 0 });
+  const layer = () => Array.from({ length: 75 }, (_, i) => (i === 71 ? key(255) : key(4)));
+  const ok = { effect: { brightness: 4, speed: 2 }, keymap: [layer(), layer()], sleep: 300 };
+  assert.deepEqual(backupWarnings(ok), []);
+  const bad = structuredClone(ok);
+  bad.effect.brightness = 100;
+  bad.sleep = 5;
+  bad.keymap[0][71] = key(4);
+  assert.equal(backupWarnings(bad).length, 3);
+  const mute = structuredClone(ok);
+  mute.keymap[0] = mute.keymap[0].map((e, i) => (i === 71 ? e : { type: 48, value1: 0, value2: 0, value3: 0 }));
+  assert.match(backupWarnings(mute)[0], /no normal typing keys/);
+});
+
+test('an effect number the app does not list is shown, not rejected', () => {
+  assert.equal(effectInfo(17).name, 'Unknown effect 17');
+  assert.equal(effectInfo(17).brightness, false);
+  assert.equal(effectInfo(1).name, 'Static');
+});

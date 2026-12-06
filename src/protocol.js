@@ -10,7 +10,7 @@ const OFFSETS = [0, 56, 112, 168, 224];
 
 // Field order is the byte order on the wire. Values are inclusive maximums.
 const FIELDS = {
-  type: 255, reserved: 255, mode: 16, brightness: 255, speed: 255,
+  type: 255, reserved: 255, mode: 255, brightness: 255, speed: 255,
   direction: 255, color: 255, colorIndex: 255, h: 255, s: 255, v: 255,
 };
 

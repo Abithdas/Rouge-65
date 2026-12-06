@@ -5,6 +5,9 @@ const effect = (mode, name, flags, direction = null) => ({
   brightness: flags.includes('b'), speed: flags.includes('s'), color: flags.includes('c'),
 });
 
+// An effect number this app does not list (newer firmware): shown, kept as it is, no controls.
+export const effectInfo = mode => EFFECTS.find(e => e.mode === mode) ?? effect(mode, `Unknown effect ${mode}`, '');
+
 export const EFFECTS = [
   effect(0, 'Off', ''),
   effect(1, 'Static', 'bc'),

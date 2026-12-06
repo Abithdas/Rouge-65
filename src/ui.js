@@ -1,6 +1,6 @@
 import { connect } from './device.js';
 import { createController } from './app.js';
-import { createBackup, parseBackup, readFullState } from './backup.js';
+import { createBackup, parseBackup, readFullState, backupWarnings } from './backup.js';
 import { readInfo } from './settings.js';
 import { withEntry, withLayer } from './ui-remap.js';
 import { createKeysTab } from './ui-keys.js';
@@ -8,7 +8,7 @@ import { createMacrosTab } from './ui-macros.js';
 import { createSettingsTab } from './ui-settings.js';
 import { createHistory, lightingOnly, saveProfile, loadProfiles, exportProfiles, importProfiles } from './history.js';
 import { validateState } from './protocol.js';
-import { EFFECTS, KEYS, CUSTOM } from './keyboard.js';
+import { EFFECTS, effectInfo, KEYS, CUSTOM } from './keyboard.js';
 import { rgbToHex, hexToRgb, hexToHsv, hsvToHex, valueToPercent, percentToValue, keysPercent, scaleKeys } from './color.js';
 
 const $ = id => document.getElementById(id);
@@ -131,7 +131,7 @@ function render() {
   if (!connected || !state) return;
 
   const { effect, keys } = state;
-  const mode = EFFECTS.find(e => e.mode === effect.mode) ?? EFFECTS[0];
+  const mode = effectInfo(effect.mode);
 
   $('effects').replaceChildren(...EFFECTS.map(e => button(e.name, () => edit(s => {
     // Coming from Off, the colour flag is 0; start with the saved colour instead of rainbow.
@@ -175,7 +175,7 @@ function drawBoard() {
   $('shared-board').hidden = !controller || !state || tab === 'settings';
   if (!state || $('shared-board').hidden) return;
   const { effect, keys } = state;
-  const info = EFFECTS.find(e => e.mode === effect.mode) ?? EFFECTS[0];
+  const info = effectInfo(effect.mode);
   const single = info.color && effect.color ? hsvToHex(effect) : null;
   const macroSlot = macrosTab.slot;
   for (const el of $('board').children) {
@@ -379,7 +379,9 @@ $('backup-export').onclick = () => {
   URL.revokeObjectURL(link.href);
 };
 async function restore(parsed) {
-  if (!confirm('Restore this backup? The keyboard is changed to match it. You can undo this.')) return;
+  const warnings = backupWarnings(parsed.state);
+  const extra = warnings.length ? ['', '', 'Warning:', ...warnings.map(w => `- ${w}`)].join('\n') : '';
+  if (!confirm(`Restore this backup? The keyboard is changed to match it. You can undo this.${extra}`)) return;
   const { warning } = await controller.restoreBackup(parsed);
   if (warning) $('status').textContent = warning;
 }
