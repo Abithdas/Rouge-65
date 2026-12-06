@@ -97,3 +97,6 @@ Read `06 0C <len> <offLo> <offHi>`: reply is `AA 0C ...` with data at offset 8 (
 
 ## Settings (from the official app's code)
 Sleep time: `06 FC 02 00 00 <lo> <hi>`, in seconds. The official app offers 120, 300, 600, 1800, 65535 (never) or custom 60 to 65534. This keyboard reports 45 (below that range), so the app reads, restores and undoes any 16-bit value but only offers the official choices. Info reply (`06 05`) also has the length byte at offset 2 (16 on this keyboard); an extra serial number string appears at offsets 21 to 42 only when it is 40 or more. Factory reset `06 0F FF` is only sent after typing `RESET`, with a backup taken. Write replies for `FC` and `0F` are assumed to echo the command byte (unverified).
+
+## Wireless
+The 2.4G receiver is `32C2:0018` ("2.4G Wireless Receiver"). Its only vendor-defined interface is usage page `0xFFB5`, usage 1, 8-byte reports, not the 64-byte `0xFF00` settings channel, and the official app lists no such ID. Configuration therefore needs the USB cable. The keyboard keeps its settings when switched to 2.4G or Bluetooth.
