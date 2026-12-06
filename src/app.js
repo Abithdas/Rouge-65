@@ -13,12 +13,16 @@ export async function readState(device, { keymap = false } = {}) {
 }
 
 // Runs every keyboard operation one at a time. History moves only after the keyboard accepts a write.
-export function createController({ device, history }) {
+export function createController({ device, history, backupRequired = false, firmware = null }) {
+  let backedUp = !backupRequired;
   let queue = Promise.resolve();
   let unsure = false; // a write failed, so the keyboard's key colours may differ from history
 
-  const enqueue = job => {
-    const result = queue.then(job);
+  const enqueue = (job, { gated = false } = {}) => {
+    const result = queue.then(() => {
+      if (gated && !backedUp) throw new Error('Take a backup first');
+      return job();
+    });
     queue = result.catch(() => {});
     return result;
   };
@@ -66,12 +70,20 @@ export function createController({ device, history }) {
 
   return {
     // `next` is a state, or a function that edits a copy of the state current at write time.
-    apply: next => enqueue(() => change(typeof next === 'function' ? next(history.current) : next)),
-    undo: () => enqueue(step('peekUndo', 'undo')),
-    redo: () => enqueue(step('peekRedo', 'redo')),
+    apply: next => enqueue(() => change(typeof next === 'function' ? next(history.current) : next), { gated: true }),
+    undo: () => enqueue(step('peekUndo', 'undo'), { gated: true }),
+    redo: () => enqueue(step('peekRedo', 'redo'), { gated: true }),
     restoreOriginal: () => enqueue(() => {
       if (!history.original) throw new Error('There is no original snapshot to restore');
       return change(history.original);
+    }, { gated: true }),
+    markBackedUp: () => { backedUp = true; },
+    // One undoable step. A backup from other firmware still applies, with a warning.
+    restoreBackup: backup => enqueue(async () => {
+      await change(backup.state);
+      return backup.firmware !== firmware
+        ? { warning: `This backup came from firmware ${backup.firmware}; the connected keyboard has ${firmware}` }
+        : {};
     }),
     // Reads the keyboard and records anything that differs, e.g. an Fn shortcut.
     refresh: () => enqueue(async () => {
