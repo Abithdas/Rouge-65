@@ -117,6 +117,10 @@ function render() {
     ? `Backup taken ${new Date(backup.createdAt).toLocaleString()} (firmware ${backup.firmware}).`
     : 'No backup yet.';
   $('backup-restore').disabled = !backup;
+  $('guide').hidden = connected && Boolean(backup);
+  for (const li of $('guide-steps').children) {
+    li.classList.toggle('done', (li.dataset.step === 'connect' && connected) || (li.dataset.step === 'backup' && Boolean(backup)) || (connected && ['app', 'cable'].includes(li.dataset.step)));
+  }
   $('connect').textContent = connected ? 'Reconnect' : 'Connect keyboard';
   $('undo').disabled = !connected || !history.canUndo;
   $('redo').disabled = !connected || !history.canRedo;
