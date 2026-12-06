@@ -283,3 +283,14 @@ test('after a factory reset the next change rewrites everything', async () => {
   await c.apply(s => ({ ...s, sleep: 300 }));
   assert.ok(kb.sent.some(r => r[1] === 0x12)); // key colours were sent again
 });
+
+import { valueToPercent, percentToValue } from '../src/color.js';
+
+test('percent brightness maps to the value byte and back', () => {
+  assert.equal(percentToValue(100), 255);
+  assert.equal(percentToValue(1), 3);
+  assert.equal(percentToValue(0), 3); // never fully black from the slider
+  assert.equal(valueToPercent(255), 100);
+  assert.equal(valueToPercent(0), 1);
+  for (let p = 1; p <= 100; p++) assert.equal(valueToPercent(percentToValue(p)), p, `percent ${p}`);
+});

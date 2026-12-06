@@ -23,3 +23,7 @@ export function hsvToHex({ h, s, v }) {
   };
   return rgbToHex([channel(5), channel(3), channel(1)]);
 }
+
+// A smooth brightness: the colour's value byte (0-255) shown as 1-100 percent.
+export const valueToPercent = v => Math.max(1, Math.min(100, Math.round((v * 100) / 255)));
+export const percentToValue = p => Math.round((Math.max(1, Math.min(100, p)) * 255) / 100);

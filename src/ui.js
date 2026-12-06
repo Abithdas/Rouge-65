@@ -9,7 +9,7 @@ import { createSettingsTab } from './ui-settings.js';
 import { createHistory, saveProfile, loadProfiles, exportProfiles, importProfiles } from './history.js';
 import { validateState } from './protocol.js';
 import { EFFECTS, KEYS, CUSTOM } from './keyboard.js';
-import { rgbToHex, hexToRgb, hexToHsv, hsvToHex } from './color.js';
+import { rgbToHex, hexToRgb, hexToHsv, hsvToHex, valueToPercent, percentToValue } from './color.js';
 
 const $ = id => document.getElementById(id);
 const CLOSE_HINT = 'Close the official Lethal Black app, then reconnect';
@@ -141,7 +141,11 @@ function render() {
   $('color-row').hidden = !mode.color || effect.color === 0;
   $('color').value = hsvToHex(effect);
 
-  $('dark-warning').hidden = effect.mode === 0 || effect.brightness > 0;
+  const chosenColour = mode.color && effect.color === 1;
+  $('value-row').hidden = !chosenColour;
+  $('value').value = valueToPercent(effect.v);
+  $('value').nextElementSibling.textContent = `${valueToPercent(effect.v)}%`;
+  $('dark-warning').hidden = !chosenColour || effect.v >= 13;
   renderBoard(effect, keys, mode);
   renderProfiles();
   keysTab.render();
@@ -310,6 +314,8 @@ for (const name of ['brightness', 'speed']) {
   $(name).oninput = () => { $(name).nextElementSibling.textContent = $(name).value; };
   $(name).onchange = () => { const value = Number($(name).value); edit(s => { s[name] = value; }); };
 }
+$('value').oninput = () => { $('value').nextElementSibling.textContent = `${$('value').value}%`; };
+$('value').onchange = () => { const v = percentToValue(Number($('value').value)); edit(s => { s.v = v; }); };
 $('rainbow').onchange = () => { const on = $('rainbow').checked; edit(s => { s.color = on ? 0 : 1; }); };
 $('color').onchange = () => { const hsv = hexToHsv($('color').value); edit(s => Object.assign(s, hsv, { color: 1 })); };
 $('paint-all').onclick = () => paint(KEYS.map(k => k.index));

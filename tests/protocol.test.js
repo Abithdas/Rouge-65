@@ -80,3 +80,10 @@ test('one changed key gives one report', async () => {
   assert.equal(out.length, 2);
   assert.deepEqual([...out[0]], [...encodeKeyWrite(1, 14, next.keymap[1][14])]);
 });
+
+test('brightness and speed values the keyboard already holds are accepted', () => {
+  const light = new Uint8Array(64);
+  light.set([0xaa, 10, 11, 0, 0, 1, 0, 1, 100, 2, 1, 1, 255, 0, 0, 5], 0);
+  const state = decode([light, ...Array.from({ length: 5 }, () => new Uint8Array(64))]);
+  assert.equal(state.effect.brightness, 100);
+});
