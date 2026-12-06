@@ -1,7 +1,14 @@
 const FILTER = { vendorId: 0x35ae, productId: 0x02a4, usagePage: 0xff00, usage: 2 };
 
-export async function connect(hid = navigator.hid) {
-  const [raw] = await hid.requestDevice({ filters: [FILTER] });
+const isOurs = d => d.vendorId === FILTER.vendorId && d.productId === FILTER.productId &&
+  Boolean(d.collections?.some(c => c.usagePage === FILTER.usagePage && c.usage === FILTER.usage));
+
+// A keyboard the browser already approved connects without the picker. With ask: false and
+// nothing approved this returns null instead of opening the picker.
+export async function connect(hid = navigator.hid, { ask = true } = {}) {
+  let raw = (await hid.getDevices?.() ?? []).find(isOurs);
+  if (!raw && !ask) return null;
+  if (!raw) [raw] = await hid.requestDevice({ filters: [FILTER] });
   if (!raw) throw new Error('No keyboard chosen');
   try {
     if (!raw.opened) await raw.open();

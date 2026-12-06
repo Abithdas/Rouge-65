@@ -223,10 +223,26 @@ window.addEventListener('pointerup', () => {
 });
 window.addEventListener('pointercancel', () => { painting = null; render(); });
 
-$('connect').onclick = () => run(async () => {
-  await device?.close().catch(() => {});
-  device = controller = null;
-  const next = await connect();
+let connecting = false;
+
+// ask: false connects only to a keyboard the browser already approved, so there is no picker.
+async function openKeyboard(ask) {
+  if (connecting) return;
+  connecting = true;
+  try {
+    await openKeyboardNow(ask);
+  } finally {
+    connecting = false;
+  }
+}
+
+async function openKeyboardNow(ask) {
+  if (ask) {
+    await device?.close().catch(() => {});
+    device = controller = null;
+  }
+  const next = await connect(navigator.hid, { ask });
+  if (!next) return;
   try {
     info = await readInfo(next);
     const options = { backupRequired: true, firmware: info.firmware };
@@ -257,7 +273,9 @@ $('connect').onclick = () => run(async () => {
     pending = setTimeout(() => controller && run(() => controller.refresh()), 300);
   };
   $('status').textContent = 'Connected. Your lighting at first connection is saved as the original while this page stays open.';
-});
+}
+
+$('connect').onclick = () => run(() => openKeyboard(true));
 
 function saveBackup(state) {
   const made = createBackup(state, info);
@@ -346,6 +364,11 @@ $('import').onchange = () => run(async () => {
 
 try { backup = parseBackup(localStorage.getItem(BACKUP_KEY) ?? ''); } catch { backup = null; }
 buildBoard();
+if (navigator.hid) {
+  // Connect on load and whenever the keyboard is plugged in, once it has been approved.
+  run(() => openKeyboard(false));
+  navigator.hid.addEventListener('connect', () => { if (!controller) run(() => openKeyboard(false)); });
+}
 if (!navigator.hid) {
   $('connect').disabled = true;
   $('status').textContent = 'Use Chrome or Edge on a desktop computer.';

@@ -6,6 +6,7 @@ import { connect } from '../src/device.js';
 function fakeHid({ openFails = false, sendFails = false, silent = false, noise = false } = {}) {
   const hid = new EventTarget();
   const dev = {
+    vendorId: 0x35ae, productId: 0x02a4, collections: [{ usagePage: 0xff00, usage: 2 }],
     opened: false,
     sent: [],
     async open() { if (openFails) throw new Error('denied'); this.opened = true; },
@@ -24,7 +25,10 @@ function fakeHid({ openFails = false, sendFails = false, silent = false, noise =
       });
     },
   };
-  hid.requestDevice = async options => { hid.options = options; return [dev]; };
+  hid.paired = [];
+  hid.asked = 0;
+  hid.getDevices = async () => hid.paired;
+  hid.requestDevice = async options => { hid.asked += 1; hid.options = options; return [dev]; };
   hid.dev = dev;
   return hid;
 }
@@ -89,4 +93,26 @@ test('replyFor lets a request wait for a different reply command', async () => {
   const dev = await connect(hid);
   const [r] = await dev.send([report(8)], { replyFor: () => 7 });
   assert.equal(r[2], 9);
+});
+
+test('an already approved keyboard connects without the picker', async () => {
+  const hid = fakeHid();
+  hid.paired = [hid.dev];
+  const dev = await connect(hid);
+  assert.equal(hid.asked, 0);
+  assert.equal(hid.dev.opened, true);
+  assert.ok(dev.send);
+});
+
+test('another approved device or interface is ignored', async () => {
+  const hid = fakeHid();
+  hid.paired = [{ ...hid.dev, productId: 0x1234 }, { ...hid.dev, collections: [{ usagePage: 1, usage: 6 }] }];
+  await connect(hid);
+  assert.equal(hid.asked, 1);
+});
+
+test('without permission to ask, nothing approved means no connection and no picker', async () => {
+  const hid = fakeHid();
+  assert.equal(await connect(hid, { ask: false }), null);
+  assert.equal(hid.asked, 0);
 });
