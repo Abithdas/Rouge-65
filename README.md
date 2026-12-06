@@ -4,7 +4,7 @@ Browser app for the lighting on a Lethal Black Rogue 65, with undo, redo and sav
 
 ## Run
 1. In this folder: `npm start`
-2. Open http://localhost:8000 in Chrome or Edge.
+2. Open http://localhost:8765 in Chrome or Edge.
 3. USB cable plugged in, official Lethal Black app closed. Click **Connect keyboard** and pick **Rogue65**.
 
 ## Limits
