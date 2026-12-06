@@ -4,6 +4,7 @@ import { createBackup, parseBackup, readFullState } from './backup.js';
 import { readInfo } from './settings.js';
 import { withEntry } from './ui-remap.js';
 import { createKeysTab } from './ui-keys.js';
+import { createMacrosTab } from './ui-macros.js';
 import { createHistory, saveProfile, loadProfiles, exportProfiles, importProfiles } from './history.js';
 import { validateState } from './protocol.js';
 import { EFFECTS, KEYS, CUSTOM } from './keyboard.js';
@@ -28,6 +29,17 @@ const keysTab = createKeysTab({
     change: (layer, slot, entry) => run(() => controller.apply(s => withEntry(s, layer, slot, entry))),
   },
 });
+const macrosTab = createMacrosTab({
+  $,
+  host: {
+    state: () => history?.current,
+    save: (slot, events) => run(() => controller.apply(s => {
+      const next = structuredClone(s);
+      next.macros[slot] = { events };
+      return next;
+    })),
+  },
+});
 
 function showError(error) {
   const text = error.message.includes('Lethal Black') || error instanceof RangeError || error instanceof SyntaxError
@@ -39,12 +51,15 @@ function showError(error) {
 
 async function run(action) {
   $('banner').hidden = true;
+  let ok = true;
   try {
     await action();
   } catch (error) {
     showError(error);
+    ok = false;
   }
   render();
+  return ok;
 }
 
 // Every change from a control goes through here.
@@ -70,6 +85,7 @@ function render() {
   const state = history?.current;
   $('panel').hidden = !connected || tab !== 'lighting';
   $('keys-panel').hidden = !connected || tab !== 'keys';
+  $('macros-panel').hidden = !connected || tab !== 'macros';
   $('tabs').hidden = !connected;
   $('backup-bar').hidden = !connected;
   for (const el of $('tabs').children) el.setAttribute('aria-selected', el.dataset.tab === tab);
@@ -109,6 +125,7 @@ function render() {
   renderBoard(effect, keys, mode);
   renderProfiles();
   keysTab.render();
+  macrosTab.render();
 }
 
 function renderBoard(effect, keys, info) {

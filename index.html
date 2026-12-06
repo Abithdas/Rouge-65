@@ -32,6 +32,7 @@
 <nav id="tabs" role="tablist" hidden>
   <button role="tab" id="tab-lighting" aria-controls="panel" aria-selected="true" data-tab="lighting">Lighting</button>
   <button role="tab" id="tab-keys" aria-controls="keys-panel" aria-selected="false" data-tab="keys">Keys</button>
+  <button role="tab" id="tab-macros" aria-controls="macros-panel" aria-selected="false" data-tab="macros">Macros</button>
 </nav>
 
 <main id="keys-panel" role="tabpanel" hidden>
@@ -40,6 +41,31 @@
     <p class="note">Click a key to choose what it does. Every change can be undone, and keys that differ from your backup have a dot.</p>
   </section>
   <section class="board-wrap"><div id="keymap-board" class="board" aria-label="Key assignments"></div></section>
+</main>
+
+<main id="macros-panel" role="tabpanel" hidden>
+  <p id="macro-unavailable" class="warn" hidden>This keyboard's macro memory is not in a form this app understands, so macros are switched off here. Nothing was changed.</p>
+  <div id="macro-layout">
+    <section class="card">
+      <h2>Macros</h2>
+      <div id="macro-slots"></div>
+      <p id="macro-space" class="note"></p>
+    </section>
+    <section class="card" id="macro-editor">
+      <h2 id="macro-title">Macro</h2>
+      <div class="row">
+        <button id="macro-record">Record</button>
+        <button id="macro-clear">Clear</button>
+        <span id="macro-hint" class="note"></span>
+      </div>
+      <table id="macro-events"><thead><tr><th>#</th><th>Input</th><th>Action</th><th>Wait after (ms)</th><th></th></tr></thead><tbody></tbody></table>
+      <p id="macro-empty" class="note">No events. Press Record, then type or click anywhere on this page. Press Stop when done.</p>
+      <div class="row">
+        <button id="macro-save" class="primary">Save to keyboard</button>
+        <span id="macro-bind-note" class="note">To run a macro from a key, pick it in the Keys tab under Macro.</span>
+      </div>
+    </section>
+  </div>
 </main>
 
 <dialog id="picker">

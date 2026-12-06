@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Rogue 65 macro write proof</title>
+<style>body{font:16px system-ui;max-width:44rem;margin:2rem auto;padding:0 1rem}button{font:inherit;padding:.5rem 1rem;margin:.25rem .5rem .25rem 0}pre{white-space:pre-wrap}</style>
+<h1>Macro write proof</h1>
+<p>Close the official Lethal Black app. Use the USB cable. The test macro goes in slot 15 and presses F13 (no key is bound to it, so it cannot do anything). Press <b>Save backup</b> first.</p>
+<button id="connect">1. Connect and read</button>
+<button id="backup" disabled>2. Save backup</button><br>
+<button id="same" disabled>3. Write macros unchanged (should send nothing)</button>
+<button id="write" disabled>4. Write test macro</button>
+<button id="clear" disabled>5. Remove test macro</button>
+<pre id="log"></pre>
+<script type="module">
+import { connect } from '../src/device.js';
+import { replyCommand } from '../src/protocol.js';
+import { macroReadRequests, decodeMacroArea, decodeMacros, macroWrites } from '../src/macros.js';
+import { readFullState, createBackup } from '../src/backup.js';
+
+const $ = id => document.getElementById(id);
+const log = t => { $('log').textContent += t + '\n'; };
+const hex = b => [...b].slice(0, 16).map(x => x.toString(16).padStart(2, '0')).join(' ');
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const run = fn => async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
+let device, full;
+
+const readMacros = async () => decodeMacros(decodeMacroArea(await device.send(macroReadRequests(), { replyFor: replyCommand })));
+
+async function writeTo(next) {
+  const before = await readMacros();
+  const reports = macroWrites(next, before);
+  log(`sending ${reports.length} write report(s)`);
+  const replies = await device.send(reports, { replyFor: replyCommand });
+  replies.forEach(r => log('write reply: ' + hex(r)));
+  const after = await readMacros();
+  log(same(after, next) ? 'read back: MATCHES' : 'read back: DIFFERENT\n' + JSON.stringify(after));
+}
+
+$('connect').onclick = run(async () => {
+  device = await connect();
+  full = await readFullState(device);
+  log(full.macros ? `connected. macros stored: ${full.macros.filter(m => m.events.length).length} of 16` : 'connected, but the macro area is not in a form this app reads');
+  for (const id of ['backup', 'same', 'write', 'clear']) $(id).disabled = !full.macros && id !== 'backup';
+});
+$('backup').onclick = run(async () => {
+  const b = createBackup(full, { firmware: 0, pid: 0x02a4 });
+  Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(b)])), download: 'rogue65-backup.json' }).click();
+  log('backup downloaded');
+});
+$('same').onclick = run(async () => writeTo(await readMacros()));
+$('write').onclick = run(async () => {
+  const next = await readMacros();
+  next[15] = { events: [{ type: 2, code: 104, down: true, delay: 10 }, { type: 2, code: 104, down: false, delay: 0 }] };
+  await writeTo(next);
+});
+$('clear').onclick = run(async () => {
+  const next = await readMacros();
+  next[15] = { events: [] };
+  await writeTo(next);
+});
+</script>

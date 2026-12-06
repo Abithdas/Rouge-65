@@ -1,3 +1,4 @@
+import { CATALOG } from "./catalog.js";
 // Turns what a page can see (key, mouse and wheel events) into macro events.
 // The key table is the official app's: browser `code` to USB usage.
 export const HID = {
@@ -150,4 +151,15 @@ export function eventsFromInput(log) {
     type: entry.type, code: entry.code, down: entry.down,
     delay: i === log.length - 1 ? 0 : Math.max(0, Math.min(MAX_DELAY, Math.round(log[i + 1].time - entry.time))),
   }));
+}
+
+const MOUSE_NAMES = { 1: 'Left click', 2: 'Right click', 4: 'Middle click', 8: 'Mouse forward', 16: 'Mouse back' };
+const WHEEL_NAMES = { 3: { 1: 'Scroll up', 255: 'Scroll down' }, 4: { 1: 'Scroll right', 255: 'Scroll left' } };
+
+// Short text for one macro event, e.g. "A" or "Left click".
+export function describeEvent(e) {
+  if (e.type === 1) return MOUSE_NAMES[e.code] ?? `Mouse ${e.code}`;
+  if (e.type === 3 || e.type === 4) return WHEEL_NAMES[e.type][e.code] ?? `Scroll ${e.code}`;
+  const hit = CATALOG.flatMap(g => g.keycodes).find(k => k.type === 32 && k.value1 === 0 && k.value2 === e.code);
+  return hit?.name ?? `Key ${e.code}`;
 }

@@ -1,0 +1,109 @@
+import { describeEvent, inputFromEvent, eventsFromInput, MAX_DELAY } from './macro-record.js';
+import { MACRO_BYTES, macroUsedBytes } from './macros.js';
+
+// The Macros tab. Edits stay in a draft until "Save to keyboard", so each save is one write and one undo step.
+export function createMacrosTab({ $, host }) {
+  let slot = 0;
+  let draft = [];
+  let dirty = false;
+  let log = null; // recording in progress
+
+  function select(n) {
+    stopRecording();
+    slot = n;
+    draft = structuredClone(host.state().macros[n].events);
+    dirty = false;
+    render();
+  }
+
+  function button(text, onClick, extra = {}) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick: onClick, ...extra });
+    return b;
+  }
+
+  function render() {
+    const state = host.state();
+    const ok = Boolean(state?.macros);
+    $('macro-unavailable').hidden = ok;
+    $('macro-layout').hidden = !ok;
+    if (!ok) return;
+    $('macro-slots').replaceChildren(...state.macros.map((m, n) => {
+      const b = button('', () => select(n), { });
+      b.setAttribute('aria-pressed', n === slot);
+      b.append(`Macro ${n}`, Object.assign(document.createElement('small'), { textContent: m.events.length ? `${m.events.length} events` : 'empty' }));
+      return b;
+    }));
+    $('macro-title').textContent = `Macro ${slot}${dirty ? ' (not saved)' : ''}`;
+    $('macro-events').hidden = !draft.length;
+    $('macro-empty').hidden = draft.length > 0 || Boolean(log);
+    $('macro-hint').textContent = log ? 'Recording: type or click on this page.' : '';
+    $('macro-record').textContent = log ? 'Stop' : 'Record';
+    $('macro-record').classList.toggle('recording', Boolean(log));
+    $('macro-save').disabled = !dirty || Boolean(log);
+    const others = state.macros.map((m, n) => (n === slot ? { events: draft } : m));
+    $('macro-space').textContent = `Memory used: ${macroUsedBytes(others)} of ${MACRO_BYTES} bytes.`;
+    $('macro-events').tBodies[0].replaceChildren(...draft.map((e, i) => row(e, i)));
+  }
+
+  function row(e, i) {
+    const tr = document.createElement('tr');
+    const cell = (...kids) => { const td = document.createElement('td'); td.append(...kids); return td; };
+    const delay = Object.assign(document.createElement('input'), { type: 'number', min: 0, max: MAX_DELAY, value: e.delay });
+    delay.onchange = () => { e.delay = Math.max(0, Math.min(MAX_DELAY, Number.parseInt(delay.value, 10) || 0)); touch(); };
+    const action = e.type === 3 || e.type === 4 ? 'Scroll' : e.down ? 'Press' : 'Release';
+    tr.append(
+      cell(String(i + 1)), cell(describeEvent(e)), cell(action), cell(delay),
+      cell(
+        button('▲', () => move(i, -1), { disabled: i === 0, title: 'Move up' }),
+        button('▼', () => move(i, 1), { disabled: i === draft.length - 1, title: 'Move down' }),
+        button('✕', () => { draft.splice(i, 1); touch(); }, { title: 'Delete' })));
+    return tr;
+  }
+
+  function touch() { dirty = true; render(); }
+  function move(i, by) { [draft[i], draft[i + by]] = [draft[i + by], draft[i]]; touch(); }
+
+  // Everything pressed while recording goes in the log, except clicks on the page's own controls.
+  const capture = event => {
+    if (!log) return;
+    if (event.target.closest?.('button, input, label, dialog, nav')) return;
+    const input = inputFromEvent(event);
+    if (!input) return;
+    event.preventDefault();
+    log.push({ ...input, time: performance.now() });
+  };
+  for (const type of ['keydown', 'keyup', 'mousedown', 'mouseup']) window.addEventListener(type, capture, true);
+  window.addEventListener('wheel', capture, { capture: true, passive: false });
+  window.addEventListener('contextmenu', event => { if (log) event.preventDefault(); }, true);
+
+  function stopRecording() {
+    if (!log) return;
+    const recorded = eventsFromInput(log);
+    log = null;
+    if (recorded.length) {
+      // The wait before the new input is whatever the previous last event had; keep it short.
+      if (draft.length) draft[draft.length - 1].delay = Math.min(draft.at(-1).delay, MAX_DELAY);
+      draft = [...draft, ...recorded];
+      dirty = true;
+    }
+  }
+
+  $('macro-record').onclick = () => {
+    if (log) stopRecording(); else log = [];
+    render();
+  };
+  $('macro-clear').onclick = () => { stopRecording(); draft = []; dirty = true; render(); };
+  $('macro-save').onclick = async () => {
+    if (!await host.save(slot, draft)) return; // keep the draft so nothing typed is lost
+    dirty = false;
+    render();
+  };
+
+  return {
+    render() {
+      const state = host.state();
+      if (state?.macros && !dirty && !log) draft = structuredClone(state.macros[slot]?.events ?? []);
+      render();
+    },
+  };
+}

@@ -40,3 +40,12 @@ test('a long pause is clamped to the editor limit', () => {
   ]);
   assert.equal(first.delay, MAX_DELAY);
 });
+
+import { describeEvent } from '../src/macro-record.js';
+
+test('events have readable names', () => {
+  assert.equal(describeEvent({ type: 2, code: 4 }), 'A');
+  assert.equal(describeEvent({ type: 1, code: 2 }), 'Right click');
+  assert.equal(describeEvent({ type: 3, code: 255 }), 'Scroll down');
+  assert.match(describeEvent({ type: 2, code: 250 }), /Key 250/);
+});
