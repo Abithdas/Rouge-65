@@ -38,13 +38,17 @@
   <button role="tab" id="tab-settings" aria-controls="settings-panel" aria-selected="false" data-tab="settings">Settings</button>
 </nav>
 
+<section id="shared-board" class="board-wrap" hidden>
+  <div id="board" class="board" aria-label="Keyboard"></div>
+  <p id="preview-note" class="note"></p>
+</section>
+
 <main id="keys-panel" role="tabpanel" hidden>
   <section class="card keys-head">
     <div id="layers" class="row"></div>
     <div class="row"><button type="button" id="layer-reset">Reset layer to backup</button> <span id="layer-changed" class="note"></span></div>
     <p class="note">Click a key to choose what it does. Every change can be undone, and keys that differ from your backup have a dot.</p>
   </section>
-  <section class="board-wrap"><div id="keymap-board" class="board" aria-label="Key assignments"></div></section>
 </main>
 
 <main id="macros-panel" role="tabpanel" hidden>
@@ -118,11 +122,6 @@
 </dialog>
 
 <main id="panel" role="tabpanel" hidden>
-  <section class="board-wrap">
-    <div id="board" class="board" aria-label="Keyboard preview"></div>
-    <p id="preview-note" class="note"></p>
-  </section>
-
   <section class="card">
     <h2>Effect</h2>
     <div id="effects"></div>

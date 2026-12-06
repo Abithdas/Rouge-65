@@ -20,8 +20,8 @@ button.primary, button[aria-pressed="true"] { background: var(--accent); border-
 #status, .note { color: var(--muted); }
 main { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1rem; }
 .board-wrap { grid-column: 1 / -1; overflow-x: auto; }
-#board, #keymap-board { --u: min(3.6rem, calc((min(100vw, 70rem) - 4rem) / 16)); position: relative; width: calc(var(--u) * 16); min-width: 34rem; height: calc(var(--u) * 5); margin: 0 auto; touch-action: none; }
-@media (max-width: 40rem) { #board, #keymap-board { --u: 2.125rem; } }
+#board { --u: min(3.6rem, calc((min(100vw, 70rem) - 4rem) / 16)); position: relative; width: calc(var(--u) * 16); min-width: 34rem; height: calc(var(--u) * 5); margin: 0 auto; touch-action: none; }
+@media (max-width: 40rem) { #board { --u: 2.125rem; } }
 .key { position: absolute; padding: 0; overflow: hidden; font-size: .8rem; border-width: 2px; background: #1d2128; user-select: none; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; }
 .card button, .card input:not([type]), .file { background: var(--bg); }
@@ -44,6 +44,8 @@ nav[role="tablist"] { display: flex; gap: .25rem; margin: 1rem 0; border-bottom:
 .keycap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.1; padding: 0 2px; }
 .keycap small { color: var(--muted); font-size: .6rem; }
 .keycap.changed::after { content: ''; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.key.dim { opacity: .35; }
+.key.picked { border-color: var(--accent); }
 .keycap.special { border-style: dashed; }
 dialog { width: min(42rem, 94vw); max-height: 85vh; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 12px; }
 dialog::backdrop { background: rgba(0, 0, 0, .6); }

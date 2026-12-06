@@ -44,6 +44,7 @@ export function createMacrosTab({ $, host }) {
     const others = state.macros.map((m, n) => (n === slot ? { events: draft } : m));
     $('macro-space').textContent = `Memory used: ${macroUsedBytes(others)} of ${MACRO_BYTES} bytes.`;
     $('macro-events').tBodies[0].replaceChildren(...draft.map((e, i) => row(e, i)));
+    host.redrawBoard();
   }
 
   function row(e, i) {
@@ -115,6 +116,8 @@ export function createMacrosTab({ $, host }) {
   };
 
   return {
+    select,
+    get slot() { return slot; },
     render() {
       const state = host.state();
       if (state?.macros && !dirty && !log) draft = structuredClone(state.macros[slot]?.events ?? []);

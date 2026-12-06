@@ -22,11 +22,13 @@ let info = null;
 let backup = null; // the stored backup, parsed
 const BACKUP_KEY = 'rogue65.backup';
 let tab = 'lighting';
+const KEYS_PER_LAYER = 75;
 const keysTab = createKeysTab({
   $,
   host: {
     state: () => history?.current,
     backupState: () => backup?.state,
+    redrawBoard: () => drawBoard(),
     resetLayer: layer => run(() => controller.apply(s => withLayer(s, backup.state, layer))),
     change: (layer, slot, entry) => run(() => controller.apply(s => withEntry(s, layer, slot, entry))),
   },
@@ -52,6 +54,7 @@ const settingsTab = createSettingsTab({
 const macrosTab = createMacrosTab({
   $,
   host: {
+    redrawBoard: () => drawBoard(),
     state: () => history?.current,
     save: (slot, events) => run(() => controller.apply(s => {
       const next = structuredClone(s);
@@ -119,6 +122,7 @@ function render() {
   $('redo').disabled = !connected || !history.canRedo;
   $('restore').disabled = !connected || !history.original;
   renderProfiles();
+  drawBoard();
   if (!connected || !state) return;
 
   const { effect, keys } = state;
@@ -155,25 +159,57 @@ function render() {
   $('value').value = valueToPercent(effect.v);
   $('value').nextElementSibling.textContent = `${valueToPercent(effect.v)}%`;
   $('dark-warning').hidden = !chosenColour || effect.v >= 13;
-  renderBoard(effect, keys, mode);
   keysTab.render();
   macrosTab.render();
   settingsTab.render();
 }
 
-function renderBoard(effect, keys, info) {
+// One board for every tab; what it shows depends on the open tab.
+function drawBoard() {
+  const state = history?.current;
+  $('shared-board').hidden = !controller || !state || tab === 'settings';
+  if (!state || $('shared-board').hidden) return;
+  const { effect, keys } = state;
+  const info = EFFECTS.find(e => e.mode === effect.mode) ?? EFFECTS[0];
   const single = info.color && effect.color ? hsvToHex(effect) : null;
+  const macroSlot = macrosTab.slot;
   for (const el of $('board').children) {
-    const index = Number(el.dataset.index);
-    let colour = 'var(--line)';
-    if (effect.mode === CUSTOM) colour = rgbToHex(keys[index]);
-    else if (single) colour = single;
-    else if (effect.mode !== 0) colour = `hsl(${(Number(el.dataset.x) / 16) * 330} 90% 60%)`;
-    el.style.borderColor = colour;
-    el.style.boxShadow = effect.mode === 0 ? 'none' : `0 0 8px -2px ${colour}`;
+    const key = KEYS.find(k => k.index === Number(el.dataset.index));
+    let label = key.label;
+    let small = '';
+    let border = 'var(--line)';
+    let glow = 'none';
+    let classes = [];
+    if (tab === 'lighting') {
+      if (effect.mode === CUSTOM) border = rgbToHex(keys[key.index]);
+      else if (single) border = single;
+      else if (effect.mode !== 0) border = `hsl(${(Number(el.dataset.x) / 16) * 330} 90% 60%)`;
+      glow = effect.mode === 0 ? 'none' : `0 0 8px -2px ${border}`;
+      el.title = key.label;
+    } else if (tab === 'keys') {
+      const view = keysTab.keyView(key);
+      label = view.name;
+      small = key.label;
+      el.title = view.title;
+      classes = [view.changed && 'changed', view.special && 'special'];
+    } else {
+      // Macros: show which keys run a macro; the open macro's keys are lit.
+      const found = state.keymap?.map((layer, l) => ({ e: layer[key.index], l })).find(x => x.e.type === 96);
+      label = found ? `M${found.e.value1}${found.l ? ' Fn' : ''}` : key.label;
+      small = found ? key.label : '';
+      classes = [!found && 'dim', found?.e.value1 === macroSlot && 'picked'];
+      el.title = found ? `${key.label} runs macro ${found.e.value1}${found.l ? ' (hold Fn)' : ''}` : key.label;
+    }
+    el.replaceChildren(
+      Object.assign(document.createElement('span'), { textContent: label }),
+      Object.assign(document.createElement('small'), { textContent: small }));
+    el.className = ['key', 'keycap', ...classes].filter(Boolean).join(' ');
+    el.style.borderColor = border === 'var(--line)' ? '' : border;
+    el.style.boxShadow = glow;
   }
-  $('preview-note').textContent = effect.mode === CUSTOM || effect.mode <= 1
-    ? 'Preview of your colours.'
+  $('preview-note').textContent = tab === 'keys' ? 'Click a key to choose what it does.'
+    : tab === 'macros' ? 'Keys that run a macro are labelled M0-M7. Click one to open that macro.'
+    : effect.mode === CUSTOM || effect.mode <= 1 ? 'Preview of your colours. Click or drag over keys to paint them.'
     : 'Colours only. The animation shows on the keyboard.';
 }
 
@@ -204,16 +240,23 @@ function renderProfiles() {
 
 function buildBoard() {
   $('board').replaceChildren(...KEYS.map(key => {
-    const el = button(key.label, null);
-    el.className = 'key';
+    const el = button('', null);
+    el.className = 'key keycap';
     el.dataset.index = key.index;
     el.dataset.x = key.x;
     el.style.left = `calc(var(--u) * ${key.x})`;
     el.style.top = `calc(var(--u) * ${key.y})`;
     el.style.width = `calc(var(--u) * ${key.w} - 4px)`;
     el.style.height = 'calc(var(--u) - 4px)';
-    // detail 0 means the key was activated from the keyboard, not a pointer.
-    el.onclick = event => { if (event.detail === 0) paint([key.index]); };
+    // Pointer painting is handled on the board; a click with detail 0 came from the keyboard.
+    el.onclick = event => {
+      if (tab === 'lighting') { if (event.detail === 0) paint([key.index]); }
+      else if (tab === 'keys') keysTab.pick(key);
+      else if (tab === 'macros') {
+        const found = history.current.keymap?.flat().find((e, i) => e.type === 96 && i % KEYS_PER_LAYER === key.index);
+        if (found) macrosTab.select(found.value1);
+      }
+    };
     return el;
   }));
 }
@@ -236,7 +279,7 @@ function markUnderPointer(event) {
 
 // A whole drag is one write and one undo step.
 $('board').onpointerdown = event => {
-  if (event.button !== 0) return;
+  if (event.button !== 0 || tab !== 'lighting') return;
   event.preventDefault();
   painting = new Set();
   markUnderPointer(event);

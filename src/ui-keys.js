@@ -1,4 +1,3 @@
-import { KEYS } from './keyboard.js';
 import { describeEntry, isProtected } from './keymap.js';
 import { planRemap, withEntry, filterCatalog, shortName, FN_SLOT, changedSlots, withLayer } from './ui-remap.js';
 
@@ -9,20 +8,6 @@ const toEntry = k => ({ type: k.type, value1: k.value1, value2: k.value2, value3
 export function createKeysTab({ $, host }) {
   let layer = 0;
   let target = null; // slot being edited
-
-  const board = $('keymap-board');
-  board.replaceChildren(...KEYS.map(key => {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.className = 'key keycap';
-    el.dataset.slot = key.index;
-    el.style.left = `calc(var(--u) * ${key.x})`;
-    el.style.top = `calc(var(--u) * ${key.y})`;
-    el.style.width = `calc(var(--u) * ${key.w} - 4px)`;
-    el.style.height = 'calc(var(--u) - 4px)';
-    el.onclick = () => openPicker(key);
-    return el;
-  }));
 
   function render() {
     const state = host.state();
@@ -39,17 +24,20 @@ export function createKeysTab({ $, host }) {
     const changed = changedSlots(state, host.backupState(), layer);
     $('layer-reset').disabled = !changed.length;
     $('layer-changed').textContent = changed.length ? `${changed.length} key${changed.length === 1 ? ' differs' : 's differ'} from your backup on this layer (marked with a dot).` : 'This layer matches your backup.';
-    for (const el of board.children) {
-      const slot = Number(el.dataset.slot);
-      const entry = state.keymap[layer][slot];
-      const key = KEYS.find(k => k.index === slot);
-      el.replaceChildren(
-        Object.assign(document.createElement('span'), { textContent: shortName(entry) }),
-        Object.assign(document.createElement('small'), { textContent: key.label }));
-      el.title = `${key.label}: ${describeEntry(entry)}`;
-      el.classList.toggle('changed', Boolean(saved) && !same(entry, saved[slot]));
-      el.classList.toggle('special', isProtected(entry) || slot === FN_SLOT);
-    }
+    host.redrawBoard();
+  }
+
+  // What the shared board shows for one key while this tab is open.
+  function keyView(key) {
+    const state = host.state();
+    const saved = host.backupState()?.keymap?.[layer];
+    const entry = state.keymap[layer][key.index];
+    return {
+      name: shortName(entry),
+      title: `${key.label}: ${describeEntry(entry)}`,
+      changed: Boolean(saved) && !same(entry, saved[key.index]),
+      special: isProtected(entry) || key.index === FN_SLOT,
+    };
   }
 
   function fillPicker() {
@@ -95,5 +83,5 @@ export function createKeysTab({ $, host }) {
   };
   $('picker-search').oninput = fillPicker;
   $('picker-reset').onclick = () => choose(host.backupState().keymap[layer][target.index]);
-  return { render };
+  return { render, keyView, pick: openPicker };
 }
