@@ -57,7 +57,7 @@
 <main id="keys-panel" role="tabpanel" hidden>
   <section class="card keys-head">
     <div id="layers" class="row"></div>
-    <div class="row"><button type="button" id="layer-reset">Reset layer to backup</button> <span id="layer-changed" class="note"></span></div>
+    <div class="row"><button type="button" id="layer-reset">Reset layer to backup</button> <button type="button" id="layer-factory">Reset layer to factory default</button> <span id="layer-changed" class="note"></span></div>
     <p class="note">Click a key to choose what it does. Every change can be undone, and keys that differ from your backup have a dot.</p>
   </section>
 </main>
@@ -126,7 +126,7 @@
     <input id="picker-search" type="search" placeholder="Search keys, e.g. play, F5, mouse" autocomplete="off">
     <div id="picker-list"></div>
     <div class="row">
-      <button type="button" id="picker-reset">Reset to backup</button>
+      <button type="button" id="picker-factory">Reset key to default</button>
       <button value="cancel">Cancel</button>
     </div>
   </form>

@@ -59,3 +59,15 @@ test('resetting a layer restores only that layer to the backup', () => {
   assert.deepEqual(next.keymap[1], now.keymap[1]);
   assert.notEqual(next, now);
 });
+
+import { FACTORY_KEYMAP } from '../src/factory-keymap.js';
+import { validateStoredEntry } from '../src/keymap.js';
+test('the factory key map is two full layers of valid entries with Fn on slot 71', () => {
+  assert.equal(FACTORY_KEYMAP.length, 2);
+  for (const layer of FACTORY_KEYMAP) { assert.equal(layer.length, 75); layer.forEach(validateStoredEntry); }
+  assert.deepEqual(FACTORY_KEYMAP[0][71], { type: 32, value1: 0, value2: 255, value3: 0 });
+  const edited = structuredClone({ keymap: FACTORY_KEYMAP });
+  edited.keymap[1][5] = { type: 48, value1: 205, value2: 0, value3: 0 };
+  assert.deepEqual(changedSlots(edited, { keymap: FACTORY_KEYMAP }, 1), [5]);
+  assert.deepEqual(withLayer(edited, { keymap: FACTORY_KEYMAP }, 1).keymap[1], FACTORY_KEYMAP[1]);
+});

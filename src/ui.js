@@ -30,7 +30,7 @@ const keysTab = createKeysTab({
     state: () => history?.current,
     backupState: () => backup?.state,
     redrawBoard: () => drawBoard(),
-    resetLayer: layer => run(() => controller.apply(s => withLayer(s, backup.state, layer))),
+    resetLayer: (layer, source = backup.state) => run(() => controller.apply(s => withLayer(s, source, layer))),
     change: (layer, slot, entry) => run(() => controller.apply(s => withEntry(s, layer, slot, entry))),
   },
 });
