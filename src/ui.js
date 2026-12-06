@@ -329,7 +329,8 @@ async function openKeyboardNow(ask) {
     } else {
       history = createHistory(await readFullState(next));
       controller = createController({ device: next, history, ...options });
-      saveBackup(history.current); // the first change of a session is always preceded by a backup
+      // Keep an existing backup: it is the oldest known-good state. Only the first ever connect, or Take backup, writes one.
+      if (!backup) saveBackup(history.current);
     }
     if (backup) controller.markBackedUp();
   } catch (error) {
